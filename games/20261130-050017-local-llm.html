@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261130-050017-local-llm", "title": "紙飛行機 裏返り", "summary": "切り絵の紙飛行機を操り、天井と床の両方から迫るナイフの刃を避けながらゴールへ。重力反転で「上下の重力方向」が変わり、紙飛行機が常に「下」へ沈み続ける。プレイヤーは沈み込みと反転のタイミングを使い分け、刃の隙間を縫う紙工作アクション。", "rules": ["指を置いたまま上下左右に動かす（ドラッグ）と、紙飛行機が同じだけ移動します。", "画面中央を横切る「反転ライン」を跨ぐと、重力方向が上下に反転します。", "常に現在の「下」へ沈み続けるため、ドラッグで沈み込みを打ち消す必要があります。", "天井と床から迫ってくる黒いナイフの刃を避け、右端のゴールゲートに到達すればクリア。", "反転直後は制御が不安定になるため、無理に動かない方が安全です。", "1分以内にゴールへ到達できずに、ナイフに当たったり、画面外へ吹っ飛ぶと失敗です。"], "controls": {"スマホ": "画面のどこでも指を置いたまま上下左右に動かす（ドラッグ）と、紙飛行機が同じだけ移動します。", "PC": "マウスでドラッグするか、矢印キーで上下左右に移動します。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true, "bg": "light"}}</script>
+<script type="application/json" id="meta">{"id": "20261130-050017-local-llm", "title": "紙飛行機 裏返り", "summary": "切り絵の紙飛行機を操り、天井と床の両方から迫るナイフの刃を避けながらゴールへ。重力反転で「上下の重力方向」が変わり、紙飛行機が常に「下」へ沈み続ける。プレイヤーは沈み込みと反転のタイミングを使い分け、刃の隙間を縫う紙工作アクション。", "rules": ["指を置いたまま上下左右に動かす（ドラッグ）と、紙飛行機が同じだけ移動します。", "画面中央を横切る「反転ライン」を跨ぐと、重力方向が上下に反転します。", "常に現在の「下」へ沈み続けるため、ドラッグで沈み込みを打ち消す必要があります。", "天井と床から迫ってくる黒いナイフの刃を避け、右端のゴールゲートに到達すればクリア。", "1分以内にゴールへ到達できずに、ナイフに当たったり、画面外へ吹っ飛ぶと失敗です。"], "controls": {"スマホ": "画面のどこでも指を置いたまま上下左右に動かす（ドラッグ）と、紙飛行機が同じだけ移動します。", "PC": "マウスでドラッグするか、矢印キーで上下左右に移動します。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true, "bg": "light"}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -691,8 +691,9 @@ const Game = {
     this.GOAL_DIST = 5800;
     this.TIME_LIMIT = 60;
     this.midY = this.H / 2;
+    this.hitR = 9;
 
-    this.P = { x: 130, y: this.midY + 14, vy: 0, r: 13, tilt: 0, trail: [] };
+    this.P = { x: 130, y: this.midY + 14, vy: 0, r: this.hitR, tilt: 0, trail: [] };
     this.gravityDir = 1;
     this.flipT = 0;
     this.flipCd = 0;
@@ -830,6 +831,75 @@ const Game = {
       this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: life * this.u.rand(0.6, 1), max: life, r: r * this.u.rand(0.6, 1.2), c: color, g: 0 });
       if (this.parts.length > 340) break;
     }
+  },
+
+  distToSeg(px, py, ax, ay, bx, by) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const l2 = dx * dx + dy * dy;
+    let t = 0;
+    if (l2 > 0) {
+      t = ((px - ax) * dx + (py - ay) * dy) / l2;
+      t = this.u.clamp(t, 0, 1);
+    }
+    const cx = ax + dx * t;
+    const cy = ay + dy * t;
+    return this.u.dist(px, py, cx, cy);
+  },
+
+  pointInTri(px, py, ax, ay, bx, by, cx, cy) {
+    const d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+    const d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+    const d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+    const hasNeg = (d1 < 0) || (d2 < 0) || (d3 < 0);
+    const hasPos = (d1 > 0) || (d2 > 0) || (d3 > 0);
+    return !(hasNeg && hasPos);
+  },
+
+  hitCircleRect(cx, cy, r, rx, ry, rw, rh) {
+    if (rw <= 0 || rh <= 0) return false;
+    const px = this.u.clamp(cx, rx, rx + rw);
+    const py = this.u.clamp(cy, ry, ry + rh);
+    return this.u.dist(cx, cy, px, py) <= r;
+  },
+
+  hitCircleTri(cx, cy, r, ax, ay, bx, by, tx, ty) {
+    if (this.pointInTri(cx, cy, ax, ay, bx, by, tx, ty)) return true;
+    if (this.distToSeg(cx, cy, ax, ay, bx, by) <= r) return true;
+    if (this.distToSeg(cx, cy, bx, by, tx, ty) <= r) return true;
+    if (this.distToSeg(cx, cy, tx, ty, ax, ay) <= r) return true;
+    return false;
+  },
+
+  knifeHit(k) {
+    const P = this.P;
+    const r = this.hitR;
+    const H = this.H;
+    const halfW = 13;
+
+    if (k.top) {
+      const bodyTop = 0;
+      const bodyBottom = Math.max(0, k.gapY - 14);
+      if (this.hitCircleRect(P.x, P.y, r, k.x - halfW, bodyTop, halfW * 2, bodyBottom - bodyTop)) return true;
+
+      if (k.gapY > bodyBottom) {
+        if (this.hitCircleTri(P.x, P.y, r, k.x - halfW, bodyBottom, k.x + halfW, bodyBottom, k.x, k.gapY)) return true;
+      }
+
+      if (this.hitCircleRect(P.x, P.y, r, k.x - 17, 0, 34, 10)) return true;
+    } else {
+      const bodyTop = Math.min(H, k.gapY + k.gap + 14);
+      const bodyBottom = H;
+      if (this.hitCircleRect(P.x, P.y, r, k.x - halfW, bodyTop, halfW * 2, bodyBottom - bodyTop)) return true;
+
+      if (bodyTop > k.gapY + k.gap) {
+        if (this.hitCircleTri(P.x, P.y, r, k.x - halfW, bodyTop, k.x + halfW, bodyTop, k.x, k.gapY + k.gap)) return true;
+      }
+
+      if (this.hitCircleRect(P.x, P.y, r, k.x - 17, H - 10, 34, 10)) return true;
+    }
+
+    return false;
   },
 
   spawnKnife() {
@@ -1014,15 +1084,12 @@ const Game = {
         api.sound.tone(400, 0.08, 'sine', 0.06, 900);
       }
 
-      if (this.grace <= 0 && k.x + 14 >= P.x - P.r && k.x - 14 <= P.x + P.r) {
-        const inGap = P.y > k.gapY + 4 && P.y < k.gapY + k.gap - 4;
-        if (!inGap) {
-          this.die('knife');
-          return;
-        }
+      if (this.grace <= 0 && this.knifeHit(k)) {
+        this.die('knife');
+        return;
       }
 
-      if (!k.passed && k.x + 14 < P.x - P.r) {
+      if (!k.passed && k.x + 14 < P.x - this.hitR) {
         k.passed = true;
         api.addScore(15);
         this.scored++;
