@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261130-113436-local-llm", "title": "ネオン紙玉：立体迷路の一撃", "summary": "暗闇の立体迷路で、光る紙玉を壁で反射させてボスの心臓を打つ。発射台の位置を固定し、反射経路を計算して3分で撃破せよ。", "rules": ["発射台（紙の翼）は画面左側の固定位置にあり、上下左右にのみ移動可能。奥行き（Z軸）は固定。", "画面右半分の空きスペースで指を置いたまま引っぱると、発射方向（角度）が決まる。離すと紙玉が飛ぶ。", "紙玉は壁や障害物に当たると反射する。反射回数は最大3回まで。4回目に当たると消滅。", "ボス『闇の Origami 竜』の心臓（緑色の光る部分）を紙玉で直接当てることでボスのHPが減る。心臓以外に当たっても有効打にならない。", "ボスのHPは5、プレイヤーのHPは3。", "制限時間は180秒。時間内にボスのHPを0にすれば勝利。時間切れ、またはプレイヤーのHPが0になった場合は敗北。"], "controls": {"スマホ": "画面左半分を指でなぞって発射台を上下左右に移動。画面右半分の空きスペースで指を置いたまま引っぱると発射方向が決まり、離すと紙玉が飛ぶ。", "PC": "矢印キーで発射台を上下左右に移動。マウス左ボタンを押しながらドラッグして発射方向を決め、離すと紙玉が飛ぶ。"}, "cfg": {"mode": "3d", "w": 360, "h": 640, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true, "bg": "dark"}}</script>
+<script type="application/json" id="meta">{"id": "20261130-113436-local-llm", "title": "ネオン紙玉：立体迷路の一撃", "summary": "暗闇の立体迷路で、光る紙玉を壁で反射させてボスの心臓を打つ。発射台の位置を固定し、反射経路を計算して3分で撃破せよ。", "rules": ["発射台（紙の翼）は画面左側の固定位置にあり、上下左右にのみ移動可能。奥行き（Z軸）は固定。", "画面右半分の空きスペースで指を置いたまま引っぱると、発射方向（角度）と威力が決まる。指を離すと紙玉が飛ぶ。", "紙玉は壁や障害物、ボスのシールドに当たると反射する。反射回数は最大3回まで。4回目に当たると消滅する。", "ボス『闇の Origami 竜』の心臓（緑色の光る部分）を紙玉で直接当てることでボスのHPが減る。心臓以外（体やシールド等）に当たってもHPは減らないが、シールドに当たると反射し、紙玉が消滅しやすくなる。", "ボスのHPは5、プレイヤーのHPは3。制限時間は180秒。時間内にボスのHPを0にすれば勝利。時間切れ、またはプレイヤーのHPが0になった場合は敗北。"], "controls": {"スマホ": "画面左半分を指でなぞって発射台を上下左右に移動。画面右半分の空きスペースで指を置いたまま引っぱると発射方向が決まり、指を離すと紙玉が飛ぶ。", "PC": "矢印キーで発射台を上下左右に移動。マウス左ボタンを押しながらドラッグして発射方向を決め、ボタンを離すと紙玉が飛ぶ。"}, "cfg": {"mode": "3d", "w": 360, "h": 640, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true, "bg": "dark"}}</script>
 <script type="module">
 import * as THREE from "three";
 "use strict";
@@ -1236,11 +1236,21 @@ const Game = {
        ・矢印キー / WASD も移動に使用
        ※ 旧「仮想パッド(input.stick)」は完全に廃止
     ========================================================== */
-    this.aimValid = false;
     const ptr = input.pointer;
 
     // --- ポインタ押下: その場で左右どちらの操作かを決める（ドラッグ中に横断しても切り替わらない） ---
     if (ptr && ptr.pressed && !this.ended) {
+      const nx = (typeof ptr.nx === 'number') ? ptr.nx : 0;
+      this.pointerSide = nx > 0 ? 'R' : 'L';
+      this.aimStart.x = (typeof ptr.x === 'number') ? ptr.x : 0;
+      this.aimStart.y = (typeof ptr.y === 'number') ? ptr.y : 0;
+      this.aimMoved = 0;
+      this.aiming = false;
+      this.aimValid = false;
+    }
+
+    // --- pressed を拾えなかった場合の保険：押されているなら側面を確定 ---
+    if (ptr && ptr.down && !this.pointerSide && !this.ended) {
       const nx = (typeof ptr.nx === 'number') ? ptr.nx : 0;
       this.pointerSide = nx > 0 ? 'R' : 'L';
       this.aimStart.x = (typeof ptr.x === 'number') ? ptr.x : 0;
@@ -1275,6 +1285,8 @@ const Game = {
     p.moving = ((input.left || input.right || input.up || input.down) && !this.ended && !b.dying && !this.ball) || dragMoved;
 
     // --- 右半分ドラッグ: 引き方向がそのまま発射方向（画面Y下向き→世界Yは -dy） ---
+    // 重要: 離したフレームでは ptr.down=false になるため、aimValid は「保持中状態」として
+    // 直前のドラッグフレームで確定したものを離検出まで保持する。
     if (ptr && ptr.down && this.pointerSide === 'R' && !this.ended && !b.dying && !this.ball) {
       const px = (typeof ptr.x === 'number') ? ptr.x : this.aimStart.x;
       const py = (typeof ptr.y === 'number') ? ptr.y : this.aimStart.y;
@@ -1289,12 +1301,23 @@ const Game = {
           this.aimDir.set(dx / len, -dy / len);
           this.aimPow = Math.min(1, (len - 14) / 130);
           this.aimValid = true;
+        } else {
+          this.aiming = false;
+          this.aimValid = false;
         }
+      } else {
+        this.aiming = false;
+        this.aimValid = false;
       }
+    } else if (ptr && ptr.down && this.pointerSide === 'R') {
+      this.aiming = false;
+      this.aimValid = false;
     }
 
     // --- 離した瞬間: 右半分ドラッグなら発射 ---
-    if (ptr && ptr.released) {
+    // released イベントと、down が false になった瞬間の両方を離検出として扱う。
+    const releaseNow = !!(ptr && (ptr.released || (!ptr.down && this.pointerSide !== null)));
+    if (releaseNow) {
       if (this.pointerSide === 'R' && this.aimValid && !this.ended && !b.dying && !this.ball) {
         if (this.aimPow > 0.12) this.fireBall(this.aimDir, this.aimPow);
       }
@@ -1302,8 +1325,6 @@ const Game = {
       this.aiming = false;
       this.aimValid = false;
     }
-
-    if (!ptr || !ptr.down) this.pointerSide = null;
 
     // --- 照準ライン（実際の飛翔方向を直接表示） ---
     if (this.aimValid) {
