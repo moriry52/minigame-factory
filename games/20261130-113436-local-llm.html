@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261130-113436-local-llm", "title": "ネオン紙玉：立体迷路の一撃", "summary": "暗闇の立体迷路で、光る紙玉を壁で反射させてボスの心臓を打つ。発射台の位置を固定し、反射経路を計算して3分で撃破せよ。", "rules": ["発射台（紙の翼）は画面左側の固定位置にあり、上下左右にのみ移動可能。奥行き（Z軸）は固定。", "画面右半分の空きスペースで指を置いたまま引っぱると、発射方向（角度）が決まる。離すと紙玉が飛ぶ。", "紙玉は壁や障害物に当たると反射する。反射回数は最大3回まで。4回目に当たると消滅。", "ボス『闇の Origami 竜』の心臓（緑色の光る部分）を紙玉で直接当てることでHPが減る。心臓以外に当たっても有効打にならない。", "ボスのHPは5。制限時間は180秒。時間内にボスのHPを0にすれば勝利、0にならなければ敗北。", "紙玉は発射後、プレイヤーの操作は不可。反射の角度を誤ると、紙玉は意図しない方向に飛び、壁にこすれて減速したり、ボスの攻撃範囲に入ったりする。"], "controls": {"スマホ": "画面左半分を指でなぞって発射台を上下左右に移動。画面右半分の空きスペースで指を置いたまま引っぱると発射方向が決まり、離すと紙玉が飛ぶ。", "PC": "矢印キーで発射台を上下左右に移動。マウス左ボタンを押しながらドラッグして発射方向を決め、離すと紙玉が飛ぶ。"}, "cfg": {"mode": "3d", "w": 360, "h": 640, "scheme": "仮想パッド", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true, "bg": "dark"}}</script>
+<script type="application/json" id="meta">{"id": "20261130-113436-local-llm", "title": "ネオン紙玉：立体迷路の一撃", "summary": "暗闇の立体迷路で、光る紙玉を壁で反射させてボスの心臓を打つ。発射台の位置を固定し、反射経路を計算して3分で撃破せよ。", "rules": ["発射台（紙の翼）は画面左側の固定位置にあり、上下左右にのみ移動可能。奥行き（Z軸）は固定。", "画面右半分の空きスペースで指を置いたまま引っぱると、発射方向（角度）が決まる。離すと紙玉が飛ぶ。", "紙玉は壁や障害物に当たると反射する。反射回数は最大3回まで。4回目に当たると消滅。", "ボス『闇の Origami 竜』の心臓（緑色の光る部分）を紙玉で直接当てることでボスのHPが減る。心臓以外に当たっても有効打にならない。", "ボスのHPは5、プレイヤーのHPは3。", "制限時間は180秒。時間内にボスのHPを0にすれば勝利。時間切れ、またはプレイヤーのHPが0になった場合は敗北。"], "controls": {"スマホ": "画面左半分を指でなぞって発射台を上下左右に移動。画面右半分の空きスペースで指を置いたまま引っぱると発射方向が決まり、離すと紙玉が飛ぶ。", "PC": "矢印キーで発射台を上下左右に移動。マウス左ボタンを押しながらドラッグして発射方向を決め、離すと紙玉が飛ぶ。"}, "cfg": {"mode": "3d", "w": 360, "h": 640, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true, "bg": "dark"}}</script>
 <script type="module">
 import * as THREE from "three";
 "use strict";
@@ -704,7 +704,6 @@ const Game = {
     this.aimDir = new T.Vector2(1, 0);
     this.aimPow = 0;
     this.aimValid = false;
-    this.aimSide = null;
     this.aimMoved = 0;
     this.pointerSide = null;
     this.ball = null;
@@ -736,6 +735,9 @@ const Game = {
     this.camera.position.set(0, 0, this.camZ);
     this.camera.lookAt(0, 0, 0);
     this.camera.updateProjectionMatrix();
+
+    // ドラッグ1pxあたりのワールド移動量（画面と1:1）
+    this.dragK = (Math.tan((this.camera.fov * Math.PI) / 360) * this.camZ) / 320;
 
     this.scene.background = new T.Color(0x0a0a2a);
     this.scene.fog = new T.Fog(0x0a0a2a, 30, 90);
@@ -1228,73 +1230,82 @@ const Game = {
       }
     }
 
+    /* ================= 入力（ドラッグ方式） =================
+       ・左半分のドラッグ: 指のなぞり量(ptr.dx/dy)だけ発射台を相対移動（画面1:1）
+       ・右半分のドラッグ: 引き方向＝発射方向（直接指定）。離すと発射
+       ・矢印キー / WASD も移動に使用
+       ※ 旧「仮想パッド(input.stick)」は完全に廃止
+    ========================================================== */
+    this.aimValid = false;
+    const ptr = input.pointer;
+
+    // --- ポインタ押下: その場で左右どちらの操作かを決める（ドラッグ中に横断しても切り替わらない） ---
+    if (ptr && ptr.pressed && !this.ended) {
+      const nx = (typeof ptr.nx === 'number') ? ptr.nx : 0;
+      this.pointerSide = nx > 0 ? 'R' : 'L';
+      this.aimStart.x = (typeof ptr.x === 'number') ? ptr.x : 0;
+      this.aimStart.y = (typeof ptr.y === 'number') ? ptr.y : 0;
+      this.aimMoved = 0;
+      this.aiming = false;
+      this.aimValid = false;
+    }
+
+    // --- 移動: 矢印キー + 左半分ドラッグ（紙玉が飛んでいる間は操作不可） ---
+    let dragMoved = false;
     if (!this.ended && !b.dying && !this.ball) {
-      let mx = (input.left ? -1 : 0) + (input.right ? 1 : 0) + (input.stick && input.stick.x ? Math.sign(input.stick.x) : 0);
-      let my = (input.up ? -1 : 0) + (input.down ? 1 : 0) + (input.stick && input.stick.y ? Math.sign(input.stick.y) : 0);
+      let mx = (input.left ? -1 : 0) + (input.right ? 1 : 0);
+      let my = (input.up ? 1 : 0) + (input.down ? -1 : 0); // 上キー=上へ（Y軸上向き）
       mx = Math.max(-1, Math.min(1, mx));
       my = Math.max(-1, Math.min(1, my));
 
       const sp = 6.2;
       p.x = Math.max(-5.8, Math.min(-2.8, p.x + mx * sp * dt));
       p.y = Math.max(-4.2, Math.min(4.2, p.y + my * sp * dt));
-      p.moving = (mx !== 0 || my !== 0);
-    } else {
-      p.moving = false;
-    }
 
-    this.playerG.position.set(p.x, p.y, 0);
-    this.playerG.rotation.z = Math.sin(this.t * 2.2) * 0.06 + (p.moving ? -0.08 : 0);
-    this.playerLight.position.set(p.x, p.y, 1.2);
-
-    this.aimValid = false;
-    const ptr = input.pointer;
-
-    if (ptr && ptr.down && !this.ended && !b.dying) {
-      const side = ptr.nx > 0 ? 'R' : 'L';
-      if (side !== this.pointerSide) {
-        this.pointerSide = side;
-        this.aimSide = null;
+      // 左半分ドラッグ: 相対移動（指が自機を隠さない）。画面Yは下向きなので -dy
+      if (ptr && ptr.down && this.pointerSide === 'L') {
+        const ddx = Math.max(-80, Math.min(80, (typeof ptr.dx === 'number' ? ptr.dx : 0)));
+        const ddy = Math.max(-80, Math.min(80, (typeof ptr.dy === 'number' ? ptr.dy : 0)));
+        const nx = p.x, ny = p.y;
+        p.x = Math.max(-5.8, Math.min(-2.8, p.x + ddx * this.dragK));
+        p.y = Math.max(-4.2, Math.min(4.2, p.y - ddy * this.dragK));
+        if (Math.abs(p.x - nx) > 1e-4 || Math.abs(p.y - ny) > 1e-4) dragMoved = true;
       }
+    }
+    p.moving = ((input.left || input.right || input.up || input.down) && !this.ended && !b.dying && !this.ball) || dragMoved;
 
-      if (side === 'R') {
-        const px = (ptr.x != null ? ptr.x : 0);
-        const py = (ptr.y != null ? ptr.y : 0);
+    // --- 右半分ドラッグ: 引き方向がそのまま発射方向（画面Y下向き→世界Yは -dy） ---
+    if (ptr && ptr.down && this.pointerSide === 'R' && !this.ended && !b.dying && !this.ball) {
+      const px = (typeof ptr.x === 'number') ? ptr.x : this.aimStart.x;
+      const py = (typeof ptr.y === 'number') ? ptr.y : this.aimStart.y;
+      const dx = px - this.aimStart.x;
+      const dy = py - this.aimStart.y;
+      this.aimMoved = Math.max(this.aimMoved, Math.hypot(dx, dy));
 
-        if (this.aimSide !== 'R') {
-          this.aimSide = 'R';
-          this.aimStart.x = px;
-          this.aimStart.y = py;
-          this.aimMoved = 0;
-        }
-
-        const dx = px - this.aimStart.x;
-        const dy = py - this.aimStart.y;
-        this.aimMoved = Math.max(this.aimMoved, Math.hypot(dx, dy));
-
-        if (this.aimMoved > 14 && !this.ball) {
+      if (this.aimMoved > 14) {
+        const len = Math.hypot(dx, dy);
+        if (len > 0.0001) {
           this.aiming = true;
-          const len = Math.hypot(dx, dy);
-          if (len > 0.0001) {
-            this.aimDir.set(-dx / len, -dy / len);
-            this.aimPow = Math.min(1, (len - 14) / 130);
-            this.aimValid = true;
-          }
+          this.aimDir.set(dx / len, -dy / len);
+          this.aimPow = Math.min(1, (len - 14) / 130);
+          this.aimValid = true;
         }
       }
     }
 
+    // --- 離した瞬間: 右半分ドラッグなら発射 ---
     if (ptr && ptr.released) {
-      if (this.aimSide === 'R' && this.aimValid && !this.ended && !b.dying && !this.ball) {
+      if (this.pointerSide === 'R' && this.aimValid && !this.ended && !b.dying && !this.ball) {
         if (this.aimPow > 0.12) this.fireBall(this.aimDir, this.aimPow);
       }
-      this.aimSide = null;
+      this.pointerSide = null;
       this.aiming = false;
       this.aimValid = false;
-      this.pointerSide = null;
     }
 
     if (!ptr || !ptr.down) this.pointerSide = null;
 
+    // --- 照準ライン（実際の飛翔方向を直接表示） ---
     if (this.aimValid) {
       this.aimLine.visible = true;
       this.aimDot.visible = true;
@@ -1684,7 +1695,7 @@ const Game = {
     if (this.hint > 0) {
       this.hintT += dt;
       if (this.t > 3.5 || this.hintT > 4) this.hint = 0;
-      else api.hud(hud + '   左:移動 右:ドラッグで発射');
+      else api.hud(hud + '   左:なぞって移動 右:ドラッグで発射');
     }
   }
 };
