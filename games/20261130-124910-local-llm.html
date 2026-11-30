@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261130-124910-local-llm", "title": "工場深部ドリル", "summary": "機械工場の奥深くを一直線に進む正統派3Dシューティング。ドラッグで機体を左右に動かし、自動前進しながら敵を撃破し、奥の巨大ボスを倒せ。", "rules": ["自機「ドリル号」はZ軸方向（奥）へ一定速度で自動前進します。プレイヤーは前後移動できません。", "画面をドラッグすると、自機がドラッグした方向（主に左右、一部上下）に移動します。", "自機は常に前方（奥）へ自動で連射します。敵に当たるとHPが減り、0でゲームオーバー。", "前方から接近してくる赤いレーザーラインを触るとHPが減少します。", "制限時間3分以内に、奥に現れるボス「オーバーロード・ギア」のHPを0にすれば勝利です。", "敵を撃破するとスコアが加算されます。"], "controls": {"スマホ": "画面のどこでも指を置いたまま上下左右に動かすと（ドラッグ）、自機がその分だけ移動します。", "PC": "マウスボタンを押したままドラッグするか、矢印キーで自機を上下左右に移動させます。"}, "cfg": {"mode": "3d", "w": 360, "h": 640, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261130-124910-local-llm", "title": "工場深部ドリル", "summary": "機械工場の奥深くを一直線に進む正統派3Dシューティング。ドラッグで機体を左右に動かし、自動前進しながら敵を撃破し、奥の巨大ボスを倒せ。", "rules": ["自機「ドリル号」はZ軸方向（奥）へ一定速度で自動前進します。プレイヤーは前後移動できません。", "画面をドラッグすると、自機がドラッグした方向（主に左右、一部上下）に移動します。", "自機は前方（奥）へ自動で連射します。敵に当たるとHPが減り、0でゲームオーバー。", "前方から接近してくる赤いレーザーラインを触るとHPが減少します。", "制限時間3分以内に、奥に現れるボス「オーバーロード・ギア」のHPを0にすれば勝利です。時間切れはゲームオーバー。", "敵を撃破するとスコアが加算されます。"], "controls": {"スマホ": "画面のどこでも指を置いたまま上下左右に動かすと（ドラッグ）、自機がその分だけ移動します。", "PC": "マウスボタンを押したままドラッグするか、矢印キーで自機を上下左右に移動させます。"}, "cfg": {"mode": "3d", "w": 360, "h": 640, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script type="module">
 import * as THREE from "three";
 "use strict";
@@ -1008,8 +1008,8 @@ const Game = {
     const drag = !!(inp.pointer && inp.pointer.down);
     const dragX = drag ? (inp.pointer.dx || 0) : 0;
     const dragY = drag ? -(inp.pointer.dy || 0) : 0;
-    this.playerX += dragX * 0.032 + keyX * 14 * dt;
-    this.playerY += dragY * 0.032 + keyY * 14 * dt;
+    this.playerX += dragX * 0.064 + keyX * 14 * dt;
+    this.playerY += dragY * 0.064 + keyY * 14 * dt;
     this.playerX = Math.max(-this.PX, Math.min(this.PX, this.playerX));
     this.playerY = Math.max(-this.PY, Math.min(this.PY, this.playerY));
     const tiltX = Math.max(-1, Math.min(1, keyX + dragX * 0.02));
