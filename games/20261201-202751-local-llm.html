@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261201-202751-local-llm", "title": "ネオン連鎖爆撃", "summary": "自機の軌跡が弾になる縦スクロールシューティング。撃破した敵の残骸を吸い込むことで「蓄積ゲージ」が溜まり、ゲージが溜まるほど尾の光が強くなり、一撃の破壊力と尾の持続時間が延びる。3分間、ボスに到達前に蓄積を維持し、最終的に蓄積を解放してボスを撃破せよ。", "rules": ["指を置いたまま動かす（ドラッグ）と、自機が同じだけ移動し、その移動した経路に光る「尾（弾）」が残る。", "尾は常に消滅していくが、敵を破壊すると出現する「光の破片」を自機で吸い込むことで、尾の「持続時間」と「太さ（ダメージ）」が上昇する（最大5段階）。", "蓄積が高いほど、尾が長く残るため、敵に当てやすい。また、尾の太さが増すほど1回あたりのダメージが増加する。", "自機が敵弾に触れると、蓄積が半減し、HPが1減る。HPが0でゲームオーバー。", "画面奥に迫る「巨艦ボス」を撃破すると勝利。3分以内に倒せないと失敗。ボス戦では、蓄積を最大まで溜め、ボスの弱点に尾を叩きつけることで撃破可能。"], "controls": {"スマホ": "画面を指で置いたまま動かす（ドラッグ）と、自機が指の動きに追従するように移動し、通過した場所に光る尾が残ります。", "PC": "マウスのボタンを押しっぱなしにして動かす（ドラッグ）と、自機がカーソルに追従するように移動し、通過した場所に光る尾が残ります。矢印キーでも移動可能。"}, "cfg": {"mode": "2d", "w": 360, "h": 640, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261201-202751-local-llm", "title": "ネオン連鎖爆撃", "summary": "自機の軌跡が弾になる縦スクロールシューティング。撃破した敵の残骸を吸い込むことで「蓄積ゲージ」が溜まり、ゲージが溜まるほど尾の光が強くなり、一撃の破壊力と尾の持続時間が延びる。3分間、ボスに到達前に蓄積を維持し、最終的に蓄積を解放してボスを撃破せよ。", "rules": ["指を置いたまま動かす（ドラッグ）で自機を移動し、その経路に残る光の「尾」と自動連射される弾で、敵や降ってくる地形ブロックを破壊する。", "敵を撃破すると出現する「光の破片」を吸い込むと、尾の「持続時間」と「太さ（ダメージ）」が上昇する（最大5段階）。", "自機が敵弾や敵に触れるとHPが減り、HPが0でゲームオーバー。", "2分後に出現する「巨艦ボス」を撃破すると勝利。3分以内に倒せないと失敗。"], "controls": {"スマホ": "画面を指で置いたまま動かす（ドラッグ）と、自機が指の動きに追従するように移動し、通過した場所に光る尾が残ります。", "PC": "マウスのボタンを押しっぱなしにして動かす（ドラッグ）と、自機がカーソルに追従するように移動し、通過した場所に光る尾が残ります。矢印キーでも移動可能。"}, "cfg": {"mode": "2d", "w": 360, "h": 640, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -699,6 +699,8 @@ const Game = {
     this.ship = { x: this.W / 2, y: this.H * 0.78, r: 10 };
     this.trail = [];
     this.lastPt = null;
+    this.shots = [];
+    this.fireCd = 0;
     this.enemies = [];
     this.bullets = [];
     this.shards = [];
@@ -713,6 +715,13 @@ const Game = {
     this.boss = null;
     this.bossWarned = false;
     this.bossWarnedAt = -1;
+
+    // ---- 破壊可能地形（スターソルジャー風）----
+    this.CS = 24;
+    this.cells = [];
+    this.terrT = 1.2;
+    this.terrSp = 13;
+
     this.LV = [
       { c: 'rgba(190,200,230,0.55)', dur: 0.35, dmg: 1, w: 3 },
       { c: '#FFFFFF', dur: 0.5, dmg: 1, w: 4 },
@@ -768,6 +777,64 @@ const Game = {
     let b = 100;
     if (t > 120) b = 150; else if (t > 60) b = 120;
     return b * this.api.util.rand(0.9, 1.12);
+  },
+
+  // ---- 自機からの自動連射 ----
+  fireAuto() {
+    const sp = this.ship;
+    for (const ox of [-9, 9]) {
+      if (this.shots.length >= 60) this.shots.shift();
+      this.shots.push({ x: sp.x + ox, y: sp.y - 18, vy: -470, r: 3 });
+    }
+    this.api.sound.tone(700, 0.03, 'square', 0.02, 1050);
+  },
+
+  // ---- 地形ブロックの破壊 ----
+  breakCell(c) {
+    const U = this.api.util;
+    const idx = this.cells.indexOf(c);
+    if (idx >= 0) this.cells.splice(idx, 1);
+    this.api.addScore(5);
+    this.burst(c.x + this.CS / 2, c.y + this.CS / 2, 5, ['#9F8CFF', '#FFFFFF'], 120, 0.3);
+    this.api.sound.tone(260, 0.05, 'square', 0.05, 140);
+  },
+
+  // セグメントと矩形（pad 拡張）の衝突
+  segRectHit(x1, y1, x2, y2, rx, ry, rw, rh, pad) {
+    const x0 = rx - pad, y0 = ry - pad, x1r = rx + rw + pad, y1r = ry + rh + pad;
+    const mnx = Math.min(x1, x2), mxx = Math.max(x1, x2);
+    const mny = Math.min(y1, y2), mxy = Math.max(y1, y2);
+    if (mxx < x0 || mnx > x1r || mxy < y0 || mny > y1r) return false;
+    let tmin = 0, tmax = 1;
+    const dx = x2 - x1, dy = y2 - y1;
+    if (Math.abs(dx) < 1e-8) {
+      if (x1 < x0 || x1 > x1r) return false;
+    } else {
+      let t1 = (x0 - x1) / dx, t2 = (x1r - x1) / dx;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
+      if (tmin > tmax) return false;
+    }
+    if (Math.abs(dy) < 1e-8) {
+      if (y1 < y0 || y1 > y1r) return false;
+    } else {
+      let t1 = (y0 - y1) / dy, t2 = (y1r - y1) / dy;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
+      if (tmin > tmax) return false;
+    }
+    return true;
+  },
+
+  spawnRow() {
+    const U = this.api.util;
+    const cols = Math.floor(this.W / this.CS);
+    for (let c = 0; c < cols; c++) {
+      if (U.rand(0, 1) < 0.42) {
+        this.cells.push({ x: c * this.CS, y: -this.CS, hp: 4, maxHp: 4, flash: 0, fade: 1, hitCd: 0 });
+      }
+    }
+    if (this.cells.length > 110) this.cells.splice(0, this.cells.length - 110);
   },
 
   spawnEnemy() {
@@ -867,7 +934,7 @@ const Game = {
 
   spawnBoss() {
     this.boss = {
-      x: this.W / 2, y: -140, ty: 112, hp: 50, maxHp: 50,
+      x: this.W / 2, y: -140, ty: 112, hp: 80, maxHp: 80,
       age: 0, ang: 0, fireT: 1.2, ringT: 1.6, aimT: 2.4,
       spiral: false, flash: 0, coreFlash: 0, coreCd: 0, bodyCd: 0
     };
@@ -890,7 +957,6 @@ const Game = {
     if (b.age < 2.6) return;
     const sp = 150;
     if (!b.spiral) {
-      b.fireT -= 0;
       if (b.fireT <= 0) {
         b.fireT = 1.1;
         for (let i = 0; i < 8; i++) {
@@ -1002,6 +1068,13 @@ const Game = {
     sp.x = U.clamp(sp.x, 14, this.W - 14);
     sp.y = U.clamp(sp.y, 70, this.H - 20);
 
+    // ---- 自動連射（スターソルジャー風）----
+    this.fireCd -= dt;
+    if (this.fireCd <= 0) {
+      this.fireCd = 0.13;
+      this.fireAuto();
+    }
+
     // ---- 尾の生成・消滅 ----
     const lv = this.LV[this.level];
     if (this.lastPt) {
@@ -1014,6 +1087,25 @@ const Game = {
       this.lastPt = { x: sp.x, y: sp.y };
     }
     while (this.trail.length && this.t - this.trail[0].t > lv.dur) this.trail.shift();
+
+    // ---- 地形（ブロックフィールド）----
+    this.terrSp = Math.min(26, 13 + this.t * 0.05);
+    if (!this.boss && !this.bossWarned) {
+      this.terrT -= dt;
+      if (this.terrT <= 0) {
+        this.terrT = 2.2 * U.rand(0.9, 1.15);
+        this.spawnRow();
+      }
+    }
+    for (let i = this.cells.length - 1; i >= 0; i--) {
+      const c = this.cells[i];
+      c.y += this.terrSp * dt;
+      c.flash = Math.max(0, c.flash - 5 * dt);
+      c.hitCd = Math.max(0, c.hitCd - dt);
+      if (c.y > this.H - 110) c.fade -= dt * 1.6;
+      if (this.boss) c.fade -= dt * 0.9;
+      if (c.fade <= 0 || c.y > this.H + 30) this.cells.splice(i, 1);
+    }
 
     // ---- 敵スポーン ----
     if (!this.boss && !this.bossWarned) {
@@ -1032,6 +1124,59 @@ const Game = {
       this.bossWarnedAt = this.t;
     }
     if (this.bossWarned && !this.boss && this.t >= this.BOSS_T) this.spawnBoss();
+
+    // ---- 自機ショット更新（地形→敵→ボスの順で判定）----
+    for (let i = this.shots.length - 1; i >= 0; i--) {
+      const sh = this.shots[i];
+      sh.y += sh.vy * dt;
+      if (sh.y < -20) { this.shots.splice(i, 1); continue; }
+      let consumed = false;
+      // 地形
+      for (let ci = this.cells.length - 1; ci >= 0; ci--) {
+        const c = this.cells[ci];
+        if (sh.x >= c.x && sh.x <= c.x + this.CS && sh.y >= c.y && sh.y <= c.y + this.CS) {
+          c.hp -= 1;
+          c.flash = 1;
+          this.burst(sh.x, sh.y, 3, ['#9F8CFF', '#FFFFFF'], 90, 0.25);
+          if (c.hp <= 0) this.breakCell(c);
+          consumed = true;
+          break;
+        }
+      }
+      if (consumed) { this.shots.splice(i, 1); continue; }
+      // 敵
+      for (let j = this.enemies.length - 1; j >= 0; j--) {
+        const e = this.enemies[j];
+        if (U.dist(sh.x, sh.y, e.x, e.y) < e.r + sh.r) {
+          e.hp -= 1;
+          e.flash = 1;
+          this.burst(sh.x, sh.y, 3, ['#FFFFFF', '#FF00FF'], 100, 0.25);
+          api.sound.tone(600 + this.level * 100, 0.04, 'square', 0.05, 900);
+          if (e.hp <= 0) { this.killEnemy(e, true); this.enemies.splice(j, 1); }
+          this.shots.splice(i, 1);
+          consumed = true;
+          break;
+        }
+      }
+      if (consumed) continue;
+      // ボス（本体のみ。弱点コアは尾で叩く）
+      if (this.boss) {
+        const b = this.boss;
+        if (U.dist(sh.x, sh.y, b.x, b.y) < 62 + sh.r) {
+          this.burst(sh.x, sh.y, 3, ['#FFFFFF', '#B040B0'], 90, 0.25);
+          if (b.bodyCd <= 0) {
+            b.hp -= 1;
+            b.bodyCd = 0.4;
+            b.flash = 1;
+            api.addScore(10);
+            api.sound.tone(220, 0.05, 'square', 0.08, 140);
+            if (b.hp <= 0) { this.bossDie(); return; }
+          }
+          this.shots.splice(i, 1);
+          consumed = true;
+        }
+      }
+    }
 
     // ---- 敵更新 ----
     for (let i = this.enemies.length - 1; i >= 0; i--) {
@@ -1144,16 +1289,60 @@ const Game = {
       }
     }
 
-    // ---- 弾更新 ----
+    // ---- 敵弾更新（地形に遮られる）----
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const bl = this.bullets[i];
       bl.x += bl.vx * dt;
       bl.y += bl.vy * dt;
       if (bl.y < -30 || bl.y > this.H + 30 || bl.x < -30 || bl.x > this.W + 30) { this.bullets.splice(i, 1); continue; }
+      let consumed = false;
+      for (let ci = this.cells.length - 1; ci >= 0; ci--) {
+        const c = this.cells[ci];
+        if (bl.x > c.x - bl.r && bl.x < c.x + this.CS + bl.r && bl.y > c.y - bl.r && bl.y < c.y + this.CS + bl.r) {
+          c.hp -= 1;
+          c.flash = 1;
+          this.burst(bl.x, bl.y, 3, ['#FFFF00', '#9F8CFF'], 80, 0.25);
+          if (c.hp <= 0) this.breakCell(c);
+          this.bullets.splice(i, 1);
+          consumed = true;
+          break;
+        }
+      }
+      if (consumed) continue;
       if (this.invuln <= 0 && U.dist(bl.x, bl.y, sp.x, sp.y) < bl.r + sp.r - 2) {
         this.bullets.splice(i, 1);
         this.hurt();
         if (this.ended) return;
+      }
+    }
+
+    // ---- 尾が地形を削る ----
+    if (this.trail.length > 1 && this.cells.length) {
+      let tminx = 1e9, tmaxx = -1e9, tminy = 1e9, tmaxy = -1e9;
+      for (const tp of this.trail) {
+        if (tp.x < tminx) tminx = tp.x;
+        if (tp.x > tmaxx) tmaxx = tp.x;
+        if (tp.y < tminy) tminy = tp.y;
+        if (tp.y > tmaxy) tmaxy = tp.y;
+      }
+      const pad = lv.w / 2 + 2;
+      for (let ci = this.cells.length - 1; ci >= 0; ci--) {
+        const c = this.cells[ci];
+        if (c.x + this.CS < tminx - pad || c.x > tmaxx + pad || c.y + this.CS < tminy - pad || c.y > tmaxy + pad) continue;
+        if (c.hitCd > 0) continue;
+        let hit = false;
+        for (let j = 1; j < this.trail.length && !hit; j++) {
+          const a = this.trail[j - 1], b2 = this.trail[j];
+          if (this.segRectHit(a.x, a.y, b2.x, b2.y, c.x, c.y, this.CS, this.CS, pad)) hit = true;
+        }
+        if (hit) {
+          c.hp -= lv.dmg;
+          c.hitCd = 0.18;
+          c.flash = 1;
+          this.burst(c.x + this.CS / 2, c.y + this.CS / 2, 4, ['#9F8CFF', '#FFFFFF'], 100, 0.3);
+          api.sound.tone(340, 0.04, 'square', 0.05, 200);
+          if (c.hp <= 0) this.breakCell(c);
+        }
       }
     }
 
@@ -1207,6 +1396,29 @@ const Game = {
       ctx.fillRect(s.x, s.y, s.r, s.r);
     }
 
+    // ---- 地形ブロック ----
+    for (const c of this.cells) {
+      const a = U.clamp(c.fade, 0, 1);
+      const hpR = c.hp / c.maxHp;
+      const fl = c.flash;
+      ctx.fillStyle = 'rgba(96,72,190,' + (0.10 + 0.22 * hpR) * a + ')';
+      ctx.fillRect(c.x + 1, c.y + 1, this.CS - 2, this.CS - 2);
+      ctx.strokeStyle = fl > 0.4
+        ? 'rgba(255,255,255,' + a + ')'
+        : 'rgba(150,130,255,' + (0.25 + 0.45 * hpR) * a + ')';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(c.x + 1.5, c.y + 1.5, this.CS - 3, this.CS - 3);
+      if (hpR <= 0.5) {
+        ctx.strokeStyle = 'rgba(10,8,24,' + (0.8 * a) + ')';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(c.x + 6, c.y + 4);
+        ctx.lineTo(c.x + this.CS / 2, c.y + this.CS / 2);
+        ctx.lineTo(c.x + this.CS - 7, c.y + 8);
+        ctx.stroke();
+      }
+    }
+
     // ---- 破片 ----
     for (const s of this.shards) {
       const blink = s.life < 1.5 ? (0.4 + 0.6 * Math.abs(Math.sin(s.life * 10))) : 1;
@@ -1250,6 +1462,23 @@ const Game = {
         }
       }
       ctx.globalAlpha = 1;
+    }
+
+    // ---- 自機ショット（自動連射弾）----
+    for (const sh of this.shots) {
+      ctx.strokeStyle = 'rgba(0,255,255,0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sh.x, sh.y + 2);
+      ctx.lineTo(sh.x, sh.y + 11);
+      ctx.stroke();
+      ctx.shadowColor = '#00FFFF';
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = '#AFFFFF';
+      ctx.fillRect(sh.x - 1.5, sh.y - 5, 3, 9);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(sh.x - 0.8, sh.y - 5, 1.6, 9);
     }
 
     // ---- 敵 ----
@@ -1467,6 +1696,14 @@ const Game = {
       ctx.fillStyle = on ? this.LV[i + 1].c : 'rgba(255,255,255,0.12)';
       ctx.fillRect(gx + i * (gw + 3), gy, gw, gh);
     }
+    // 自動連射表示
+    ctx.shadowBlur = 0;
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 10px "Courier New", monospace';
+    ctx.fillStyle = 'rgba(175,255,255,0.85)';
+    ctx.shadowColor = '#00FFFF';
+    ctx.shadowBlur = 4;
+    ctx.fillText('AUTO FIRE', 10, 56);
     // チェーン
     if (this.chain >= 2) {
       ctx.textAlign = 'center';
