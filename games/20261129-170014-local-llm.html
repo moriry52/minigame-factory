@@ -803,6 +803,11 @@ const Game = {
     this.flash = 0.5; this.flashC = '#FF8A80';
     this.burst(this.head.x, this.head.y, 30, ['#F8BBD0', '#E91E63', '#FFFFFF', '#FFCDD2'], 220, 0.9);
     this.ring(this.head.x, this.head.y, 70, '#E91E63');
+    if (kind === 'self') {
+      this.float(this.head.x, this.head.y - 20, 'しっぽに衝突!', '#D81B60', 15);
+    } else if (kind === 'enemy') {
+      this.float(this.head.x, this.head.y - 20, 'ゴマ団子に衝突!', '#3E2723', 15);
+    }
     const s = this.api.sound;
     s.play('over');
     s.tone(330, 0.5, 'sine', 0.16, 110);
@@ -939,7 +944,8 @@ const Game = {
     }
     if (this.t > this.SAFE) {
       let hitSelf = false;
-      const skip = Math.min(this.segs.length, 7);
+      // 頭直後の4セグメント（旋回半径内の安全マージン）を除外して尾との衝突を判定
+      const skip = 4;
       for (let i = skip; i < this.segs.length; i++) {
         const s = this.segs[i];
         if (U.circleHit({ x: this.head.x, y: this.head.y, r: this.head.r - 2 }, { x: s.x, y: s.y, r: 8 })) { hitSelf = true; break; }
