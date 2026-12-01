@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261201-202751-local-llm", "title": "ネオン連鎖爆撃", "summary": "敵を撃破して出現する「光の破片」を吸い込むことで経験値が溜まり、自機が放つ弾の種類や数が変化する縦スクロールシューティング。3分間、ボスに到達前にレベルを上げ、最終的に蓄積した火力でボスを撃破せよ。", "rules": ["指を置いたまま動かす（ドラッグ）で自機を移動し、自動連射される弾で敵や降ってくる地形ブロックを破壊する。", "敵を撃破すると出現する「光の破片」を吸い込むと経験値が溜まり、一定量に達すると自機が放つ弾の種類や数が変化して強化される（最大6段階）。", "自機が敵弾や敵に触れるとHPが減り、HPが0でゲームオーバー。", "2分後に出現する「巨艦ボス」を撃破すると勝利。3分以内に倒せないと失敗。"], "controls": {"スマホ": "画面を指で置いたまま動かす（ドラッグ）と、自機が指の動きに追従するように移動します。", "PC": "マウスのボタンを押しっぱなしにして動かす（ドラッグ）と、自機がマウスの移動量に応じて移動します。矢印キーでも移動できます。"}, "cfg": {"mode": "2d", "w": 360, "h": 640, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261201-202751-local-llm", "title": "ネオン連鎖爆撃", "summary": "敵を撃破して出現する「光の破片」を吸い込むことで経験値が溜まり、自機が放つ弾の種類や数が変化する縦スクロールシューティング。3分間、ボスに到達前にレベルを上げ、最終的に蓄積した火力でボスを撃破せよ。", "rules": ["指を置いたまま動かす（ドラッグ）で自機を移動し、自動連射される弾で敵や降ってくる地形ブロックを破壊する。", "敵を撃破すると出現する「光の破片」を吸い込むと経験値が溜まり、一定量に達すると自機が放つ弾の種類や数が変化して強化される（最大6段階）。", "自機が敵弾や敵に触れるとHPが減り、HPが0でゲームオーバー。", "2分後に出現する「巨艦ボス」を撃破すると勝利。3分経過すると時間切れで失敗。"], "controls": {"スマホ": "画面を指で置いたまま動かす（ドラッグ）と、自機が指の動きに追従するように移動します。", "PC": "マウスのボタンを押しっぱなしにして動かす（ドラッグ）と、自機がマウスの移動量に応じて移動します。矢印キーでも移動できます。"}, "cfg": {"mode": "2d", "w": 360, "h": 640, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -686,7 +686,7 @@ const Game = {
     this.hp = 3;
     this.level = 1;
     this.xp = 0;
-    this.XP_NEXT = [4, 8, 14, 22, 30];
+    this.XP_NEXT = [40, 80, 140, 220, 300];
     this.invuln = 0;
     this.chain = 0;
     this.chainT = 0;
@@ -727,7 +727,7 @@ const Game = {
       { name: 'TRIPLE', count: 3, spread: 0.34, speed: 480, dmg: 1, c: '#00FFFF' },
       { name: 'QUAD',   count: 4, spread: 0.44, speed: 490, dmg: 2, c: '#FF00FF' },
       { name: 'PENTA',  count: 5, spread: 0.56, speed: 500, dmg: 2, c: '#FFFF00' },
-      { name: 'NOVA',   count: 6, spread: 0.70, speed: 520, dmg: 3, c: '#FF3344' }
+      { name: 'NOVA',   count: 6, spread: 0.70, speed: 520, dmg: 3, c: '#00A2FF' }
     ];
     api.setScore(0);
   },
@@ -1259,9 +1259,11 @@ const Game = {
       s.life -= dt;
       const d = U.dist(s.x, s.y, sp.x, sp.y);
       if (d < 90) {
-        const pull = 340 * (1 - d / 90) + 120;
-        s.x += (sp.x - s.x) / d * pull * dt;
-        s.y += (sp.y - s.y) / d * pull * dt;
+        if (d > 1) {
+          const pull = 340 * (1 - d / 90) + 120;
+          s.x += (sp.x - s.x) / d * pull * dt;
+          s.y += (sp.y - s.y) / d * pull * dt;
+        }
       } else {
         s.x += s.vx * dt;
         s.y += s.vy * dt;
@@ -1450,9 +1452,9 @@ const Game = {
     }
 
     for (const bl of this.bullets) {
-      ctx.fillStyle = 'rgba(255,255,0,0.25)';
+      ctx.fillStyle = 'rgba(255,60,80,0.25)';
       ctx.beginPath(); ctx.arc(bl.x, bl.y, 8, 0, 6.283); ctx.fill();
-      ctx.fillStyle = '#FFFF00';
+      ctx.fillStyle = '#FF3344';
       ctx.beginPath(); ctx.arc(bl.x, bl.y, 3.6, 0, 6.283); ctx.fill();
       ctx.fillStyle = '#FFFFFF';
       ctx.beginPath(); ctx.arc(bl.x, bl.y, 1.6, 0, 6.283); ctx.fill();
