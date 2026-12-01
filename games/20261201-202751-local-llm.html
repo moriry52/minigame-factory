@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261201-202751-local-llm", "title": "ネオン連鎖爆撃", "summary": "敵を撃破して出現する「光の破片」を吸い込むことで経験値が溜まり、自機が放つ弾の種類や数が変化する縦スクロールシューティング。3分間、ボスに到達前にレベルを上げ、最終的に蓄積した火力でボスを撃破せよ。", "rules": ["指を置いたまま動かす（ドラッグ）で自機を移動し、自動連射される弾で敵や降ってくる地形ブロックを破壊する。", "敵を撃破すると出現する「光の破片」を吸い込むと経験値が溜まり、一定量に達すると自機が放つ弾の種類や数が変化して強化される（最大6段階）。", "自機が敵弾や敵に触れるとHPが減り、HPが0でゲームオーバー。", "2分後に出現する「巨艦ボス」を撃破すると勝利。3分以内に倒せないと失敗。"], "controls": {"スマホ": "画面を指で置いたまま動かす（ドラッグ）と、自機が指の動きに追従するように移動します。", "PC": "マウスのボタンを押しっぱなしにして動かす（ドラッグ）と、自機がカーソルに追従するように移動します。"}, "cfg": {"mode": "2d", "w": 360, "h": 640, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261201-202751-local-llm", "title": "ネオン連鎖爆撃", "summary": "敵を撃破して出現する「光の破片」を吸い込むことで経験値が溜まり、自機が放つ弾の種類や数が変化する縦スクロールシューティング。3分間、ボスに到達前にレベルを上げ、最終的に蓄積した火力でボスを撃破せよ。", "rules": ["指を置いたまま動かす（ドラッグ）で自機を移動し、自動連射される弾で敵や降ってくる地形ブロックを破壊する。", "敵を撃破すると出現する「光の破片」を吸い込むと経験値が溜まり、一定量に達すると自機が放つ弾の種類や数が変化して強化される（最大6段階）。", "自機が敵弾や敵に触れるとHPが減り、HPが0でゲームオーバー。", "2分後に出現する「巨艦ボス」を撃破すると勝利。3分以内に倒せないと失敗。"], "controls": {"スマホ": "画面を指で置いたまま動かす（ドラッグ）と、自機が指の動きに追従するように移動します。", "PC": "マウスのボタンを押しっぱなしにして動かす（ドラッグ）と、自機がマウスの移動量に応じて移動します。矢印キーでも移動できます。"}, "cfg": {"mode": "2d", "w": 360, "h": 640, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -686,7 +686,7 @@ const Game = {
     this.hp = 3;
     this.level = 1;
     this.xp = 0;
-    this.XP_NEXT = [4, 8, 14, 22, 999];
+    this.XP_NEXT = [4, 8, 14, 22, 30];
     this.invuln = 0;
     this.chain = 0;
     this.chainT = 0;
@@ -711,7 +711,7 @@ const Game = {
     for (let i = 0; i < 64; i++) {
       this.stars.push({ x: U.rand(0, this.W), y: U.rand(0, this.H), r: U.rand(0.5, 1.8), sp: U.rand(30, 130), tw: U.rand(0, 6.28) });
     }
-    this.spawnT = 2.0;
+    this.spawnT = 0.4;
     this.boss = null;
     this.bossWarned = false;
     this.bossWarnedAt = -1;
@@ -767,7 +767,7 @@ const Game = {
   },
 
   spawnBullet(x, y, vx, vy) {
-    if (this.bullets.length >= 140) this.bullets.shift();
+    if (this.bullets.length >= 260) this.bullets.shift();
     this.bullets.push({ x, y, vx, vy, r: 5 });
   },
 
@@ -780,7 +780,7 @@ const Game = {
 
   fireAuto() {
     const sp = this.ship;
-    const lv = this.LV[this.level];
+    const lv = this.LV[this.level - 1];
     const n = lv.count;
     for (let i = 0; i < n; i++) {
       if (this.shots.length >= 60) this.shots.shift();
@@ -822,7 +822,7 @@ const Game = {
 
   spawnEnemy() {
     const U = this.api.util;
-    if (this.enemies.length >= 14) return;
+    if (this.enemies.length >= 70) return;
     const roll = U.rand(0, 1);
     let type = 0;
     if (this.t > 75 && roll < 0.22) type = 2;
@@ -889,16 +889,16 @@ const Game = {
 
   collectShard(s) {
     const api = this.api;
-    if (this.level < 5) {
+    if (this.level < 6) {
       this.xp += 2;
-      const need = this.XP_NEXT[this.level];
+      const need = this.XP_NEXT[this.level - 1];
       if (this.xp >= need) {
         this.xp -= need;
         this.level++;
         api.sound.play('coin');
         api.sound.tone(500 + this.level * 200, 0.1, 'sine', 0.12, 900 + this.level * 200);
-        this.floater(this.ship.x, this.ship.y - 30, 'LV UP ' + this.level + ' ' + this.LV[this.level].name, this.LV[this.level].c, 14);
-        this.ring(this.ship.x, this.ship.y, 46, this.LV[this.level].c);
+        this.floater(this.ship.x, this.ship.y - 30, 'LV UP ' + this.level + ' ' + this.LV[this.level - 1].name, this.LV[this.level - 1].c, 14);
+        this.ring(this.ship.x, this.ship.y, 46, this.LV[this.level - 1].c);
       } else {
         api.sound.tone(700 + this.level * 120, 0.04, 'sine', 0.05, 900);
       }
@@ -930,7 +930,7 @@ const Game = {
 
   spawnBoss() {
     this.boss = {
-      x: this.W / 2, y: -140, ty: 112, hp: 80, maxHp: 80,
+      x: this.W / 2, y: -140, ty: 112, hp: 400, maxHp: 400,
       age: 0, ang: 0, fireT: 1.2, ringT: 1.6, aimT: 2.4,
       spiral: false, flash: 0, coreFlash: 0, coreCd: 0, bodyCd: 0, spiralT: 0
     };
@@ -1091,8 +1091,8 @@ const Game = {
       this.spawnT -= dt;
       if (this.spawnT <= 0) {
         const t = this.t;
-        let iv = 3.0;
-        if (t > 120) iv = 1.5; else if (t > 60) iv = 2.0;
+        let iv = 0.6;
+        if (t > 120) iv = 0.3; else if (t > 60) iv = 0.4;
         this.spawnT = iv * U.rand(0.85, 1.15);
         this.spawnEnemy();
         if (t > 60 && U.rand(0, 1) < 0.4) this.spawnEnemy();
@@ -1278,7 +1278,7 @@ const Game = {
     const api = this.api, U = api.util;
     const W = this.W, H = this.H;
     const t = this.t;
-    const lv = this.LV[this.level];
+    const lv = this.LV[this.level - 1];
 
     ctx.save();
     if (this.shake > 0) ctx.translate(U.rand(-this.shake, this.shake) * 0.5, U.rand(-this.shake, this.shake) * 0.5);
@@ -1558,8 +1558,8 @@ const Game = {
     ctx.shadowColor = lv.c;
     ctx.shadowBlur = 6;
     ctx.fillText('LV ' + this.level + ' ' + lv.name, 10, 42);
-    if (this.level < 5) {
-      const need = this.XP_NEXT[this.level];
+    if (this.level < 6) {
+      const need = this.XP_NEXT[this.level - 1];
       const ratio = U.clamp(this.xp / need, 0, 1);
       const gx = 118, gy = 33, gw = 70, gh = 9;
       ctx.shadowBlur = 0;
