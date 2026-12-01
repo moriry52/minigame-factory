@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261129-170014-local-llm", "title": "キャンディ尾の迷路", "summary": "ドラッグで尾を自由に曲げ、甘いお菓子を食べて陣地を広げるスネーク。連続で食べると「尾が光り」敵を巻き込んで大得点を狙えるが、長くなりすぎると自爆するリスクも増す。", "rules": ["画面に出現する「キャンディ」を食べると得点になり尾が伸び、5秒以内に連続で食べるとコンボになって尾が光ります。", "尾が光っている間に敵「ゴマ団子」を尾の先端に当てると撃破してボーナス得点を獲得できます（直後に一時減速）。", "自分の尾やゴマ団子に頭が触れるとゲームオーバー。180秒間生き残るとクリアです。"], "controls": {"スマホ": "画面に指を置いたまま進みたい方向へ動かす（ドラッグ）と、頭部の進行方向が変わります。", "PC": "マウスをドラッグ（左クリックを押したまま動かす）するか矢印キーで、頭部の進行方向を変えられます。"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261129-170014-local-llm", "title": "キャンディ尾の迷路", "summary": "ドラッグで尾を自由に曲げ、甘いお菓子を食べて陣地を広げるスネーク。連続で食べると「尾が光り」敵を巻き込んで大得点を狙えるが、長くなりすぎると自爆するリスクも増す。", "rules": ["画面に出現する「キャンディ」を食べると得点になり尾が伸び、5秒以内に2個目のキャンディを食べるとコンボになり尾が光ります。", "尾が光っている間に敵「ゴマ団子」を尾の先端に当てると撃破してボーナス得点を獲得できます（直後に一時減速）。", "自分の尾（首元を除く）やゴマ団子に頭が触れるとゲームオーバー。180秒間生き残るとクリアです。"], "controls": {"スマホ": "画面に指を置いたまま進みたい方向へ動かす（ドラッグ）と、頭部の進行方向が変わります。", "PC": "マウスをドラッグ（左クリックを押したまま動かす）するか矢印キーで、頭部の進行方向を変えられます。"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -723,6 +723,7 @@ const Game = {
       });
     }
     this.spawnCandy(true);
+    this.buildSegs();
   },
   prog() { return this.api.util.clamp(this.t / this.TOTAL, 0, 1); },
   candyInt() { const t = this.t; if (t < 30) return 3; if (t < 60) return 2.5; if (t < 90) return 2; if (t < 120) return 1.5; if (t < 150) return 1.2; return 1; },
@@ -813,6 +814,47 @@ const Game = {
     s.tone(330, 0.5, 'sine', 0.16, 110);
     s.tone(220, 0.6, 'triangle', 0.1, 80);
   },
+  buildSegs() {
+    const U = this.api.util;
+    this.segs.length = 0;
+    const n = Math.floor(this.tailLen / this.CELL);
+    if (n <= 0) return;
+
+    const tr = this.trail;
+    if (!tr.length) return;
+
+    let px = this.head.x;
+    let py = this.head.y;
+    let idx = 0;
+    let acc = 0;
+    let next = this.CELL;
+
+    for (let i = 0; i < n; i++) {
+      while (idx < tr.length && acc < next) {
+        const qx = tr[idx].x;
+        const qy = tr[idx].y;
+        const seg = U.dist(px, py, qx, qy);
+
+        if (seg >= next - acc) {
+          const f = (next - acc) / Math.max(seg, 0.0001);
+          this.segs.push({ x: U.lerp(px, qx, f), y: U.lerp(py, qy, f) });
+          acc = next;
+          break;
+        }
+
+        acc += seg;
+        px = qx;
+        py = qy;
+        idx++;
+      }
+
+      if (idx >= tr.length) {
+        this.segs.push({ x: px, y: py });
+      }
+
+      next += this.CELL;
+    }
+  },
   update(dt) {
     const api = this.api, U = api.util, inp = api.input;
     if (this.dead) {
@@ -888,31 +930,18 @@ const Game = {
 
     const t0 = this.trail[0];
     if (U.dist(this.head.x, this.head.y, t0.x, t0.y) > 3) this.trail.unshift({ x: this.head.x, y: this.head.y });
-    const maxLen = this.tailLen + 120;
+
+    // 描画・当たり判定に必要な長さだけ履歴を残す
+    const maxLen = this.tailLen + 30;
     let cum = 0;
     for (let i = 0; i < this.trail.length - 1; i++) {
       cum += U.dist(this.trail[i].x, this.trail[i].y, this.trail[i + 1].x, this.trail[i + 1].y);
       if (cum > maxLen) { this.trail.length = i + 2; break; }
     }
-    this.segs.length = 0;
-    const n = Math.floor(this.tailLen / this.CELL);
-    let idx = 0, rem = 0, acc = 0;
-    for (let i = 0; i < n; i++) {
-      let need = this.CELL - rem;
-      while (idx < this.trail.length - 1 && acc < need) {
-        const a = this.trail[idx], b = this.trail[idx + 1];
-        const seg = U.dist(a.x, a.y, b.x, b.y);
-        if (seg >= need - acc) {
-          const f = (need - acc) / Math.max(seg, 0.0001);
-          this.segs.push({ x: U.lerp(a.x, b.x, f), y: U.lerp(a.y, b.y, f) });
-          acc = need;
-          break;
-        }
-        acc += seg; idx++;
-      }
-      if (idx >= this.trail.length - 1) { const lp = this.trail[this.trail.length - 1]; this.segs.push({ x: lp.x, y: lp.y }); }
-      rem = 0;
-    }
+    if (this.trail.length > 1800) this.trail.length = 1800;
+
+    this.buildSegs();
+
     if (this.t > 3) {
       this.candyT -= dt;
       if (this.candyT <= 0) { this.spawnCandy(false); this.candyT = this.candyInt() * U.rand(0.85, 1.15); }
@@ -944,8 +973,8 @@ const Game = {
     }
     if (this.t > this.SAFE) {
       let hitSelf = false;
-      // 頭直後の4セグメント（旋回半径内の安全マージン）を除外して尾との衝突を判定
-      const skip = 4;
+      // 首元数セルは安全マージンとして除外する
+      const skip = 2;
       for (let i = skip; i < this.segs.length; i++) {
         const s = this.segs[i];
         if (U.circleHit({ x: this.head.x, y: this.head.y, r: this.head.r - 2 }, { x: s.x, y: s.y, r: 8 })) { hitSelf = true; break; }
@@ -1139,10 +1168,34 @@ const Game = {
     ctx.restore();
   },
   strokeTrail(ctx) {
+    const U = this.api.util;
     const tr = this.trail;
+    if (!tr.length) return;
+
     ctx.beginPath();
-    ctx.moveTo(tr[0].x, tr[0].y);
-    for (let i = 1; i < tr.length; i++) ctx.lineTo(tr[i].x, tr[i].y);
+    ctx.moveTo(this.head.x, this.head.y);
+
+    let px = this.head.x;
+    let py = this.head.y;
+    let acc = 0;
+
+    for (let i = 0; i < tr.length; i++) {
+      const qx = tr[i].x;
+      const qy = tr[i].y;
+      const d = U.dist(px, py, qx, qy);
+
+      if (acc + d > this.tailLen) {
+        const f = (this.tailLen - acc) / Math.max(d, 0.0001);
+        ctx.lineTo(U.lerp(px, qx, f), U.lerp(py, qy, f));
+        break;
+      }
+
+      ctx.lineTo(qx, qy);
+      acc += d;
+      px = qx;
+      py = qy;
+    }
+
     ctx.stroke();
   },
   drawHUD(ctx) {
