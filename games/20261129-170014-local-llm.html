@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261129-170014-local-llm", "title": "キャンディ尾の迷路", "summary": "ドラッグで尾を自由に曲げ、甘いお菓子を食べて陣地を広げるスネーク。連続で食べると「尾が光り」敵を巻き込んで大得点を狙えるが、長くなりすぎると自爆するリスクも増す。", "rules": ["指を置いたまま動かすと、頭部がその方向へ進み、尾がその軌跡をなめらかに追従する（全方向移動）。", "画面に出現する「キャンディ」を食べると得点になり、尾が1マス伸びる。", "一定時間以内に複数個を連続で食べると「コンボ」が成立し、得点が倍増する。", "コンボ中に尾が光り（粘性ゾーン）、そこに敵「ゴマ団子」を誘い込むとまとめて壊してボーナス得点を獲得できる。", "ただし、粘性ゾーンで敵を巻き込むと、その瞬間だけ尾の動きが0.5秒遅くなる（遅延）。", "自分の尾に頭が触れたら、またはゴマ団子に頭が触れたらゲームオーバー。"], "controls": {"スマホ": "画面をドラッグ（指を置いたまま動かす）で、頭部の進行方向を操作します。ドラッグの速度や方向で曲がる角度が決まります。", "PC": "マウスをドラッグ（左クリックを押したまま動かす）で、頭部の進行方向を操作します。"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true, "bg": "light"}}</script>
+<script type="application/json" id="meta">{"id": "20261129-170014-local-llm", "title": "キャンディ尾の迷路", "summary": "ドラッグで尾を自由に曲げ、甘いお菓子を食べて陣地を広げるスネーク。連続で食べると「尾が光り」敵を巻き込んで大得点を狙えるが、長くなりすぎると自爆するリスクも増す。", "rules": ["画面に出現する「キャンディ」を食べると得点になり尾が伸び、5秒以内に連続で食べるとコンボになって尾が光ります。", "尾が光っている間に敵「ゴマ団子」を尾の先端に当てると撃破してボーナス得点を獲得できます（直後に一時減速）。", "自分の尾やゴマ団子に頭が触れるとゲームオーバー。180秒間生き残るとクリアです。"], "controls": {"スマホ": "画面に指を置いたまま進みたい方向へ動かす（ドラッグ）と、頭部の進行方向が変わります。", "PC": "マウスをドラッグ（左クリックを押したまま動かす）するか矢印キーで、頭部の進行方向を変えられます。"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -687,6 +687,7 @@ const Game = {
     this.SAFE = 3;
     this.head = { x: this.W / 2, y: this.H * 0.55, r: 11 };
     this.angle = 0;
+    this.targetAngle = 0;
     this.trail = [{ x: this.head.x, y: this.head.y }];
     this.tailLen = this.START_TAIL * this.CELL;
     this.segs = [];
@@ -712,8 +713,15 @@ const Game = {
     this.endT = 0;
     this.endKind = '';
     this.t = 0;
-    this.px = 0; this.py = 0;
-    for (let i = 0; i < 46; i++) this.dots.push({ x: U.rand(14, this.W - 14), y: U.rand(46, this.H - 14), r: U.rand(2, 4.5), c: U.choice(['#B3E5FC', '#F8BBD0', '#FFE0B2', '#C8E6C9']), a: U.rand(0.3, 0.55) });
+    for (let i = 0; i < 46; i++) {
+      this.dots.push({
+        x: U.rand(14, this.W - 14),
+        y: U.rand(46, this.H - 14),
+        r: U.rand(2, 4.5),
+        c: U.choice(['#B3E5FC', '#F8BBD0', '#FFE0B2', '#C8E6C9']),
+        a: U.rand(0.3, 0.55)
+      });
+    }
     this.spawnCandy(true);
   },
   prog() { return this.api.util.clamp(this.t / this.TOTAL, 0, 1); },
@@ -749,13 +757,7 @@ const Game = {
     if (side === 0) { x = U.rand(24, this.W - 24); y = 20; }
     else if (side === 1) { x = U.rand(24, this.W - 24); y = this.H - 20; }
     else if (side === 2) { x = 20; y = U.rand(50, this.H - 24); }
-    else if (side === 3) { x = this.W - 20; y = U.rand(50, this.H - 24); }
-    else {
-      const cx = U.rand(90, this.W - 90), cy = U.rand(110, this.H - 90);
-      const a = U.rand(0, 6.283), R = U.rand(200, 240);
-      x = U.clamp(cx + Math.cos(a) * R, 20, this.W - 20);
-      y = U.clamp(cy + Math.sin(a) * R, 20, this.H - 20);
-    }
+    else { x = this.W - 20; y = U.rand(50, this.H - 24); }
     this.enemies.push({ x, y, r: 8, age: 0, life: 12, ph: U.rand(0, 6.28), fade: 0 });
   },
   eat(i) {
@@ -832,40 +834,53 @@ const Game = {
     }
     if (this.slowT > 0) this.slowT -= dt;
     const spd = this.SPEED * (this.slowT > 0 ? 0.5 : 1);
+
+    // ドラッグ・キーボード入力の検出
     let tx = null;
-    let pm = 0;
-    let ptrActive = false;
     if (inp.pointer.down) {
-      pm = Math.hypot(inp.pointer.dx, inp.pointer.dy);
-      if (pm > 2) {
+      const pm = Math.hypot(inp.pointer.dx, inp.pointer.dy);
+      if (pm > 1.2) {
         tx = Math.atan2(inp.pointer.dy, inp.pointer.dx);
-        ptrActive = true;
       }
     }
-    if (tx === null) {
-      let kx = 0, ky = 0;
-      if (inp.left) kx -= 1;
-      if (inp.right) kx += 1;
-      if (inp.up) ky -= 1;
-      if (inp.down) ky += 1;
-      if (kx !== 0 || ky !== 0) tx = Math.atan2(ky, kx);
+    let kx = 0, ky = 0;
+    if (inp.stick && (Math.abs(inp.stick.x) > 0.25 || Math.abs(inp.stick.y) > 0.25)) {
+      kx += inp.stick.x;
+      ky += inp.stick.y;
     }
+    if (inp.left) kx -= 1;
+    if (inp.right) kx += 1;
+    if (inp.up) ky -= 1;
+    if (inp.down) ky += 1;
+    if (kx !== 0 || ky !== 0) {
+      tx = Math.atan2(ky, kx);
+    }
+
+    // 目標角度の更新とスムーズかつキビキビした旋回追従
     if (tx !== null) {
-      let d = tx - this.angle;
-      while (d > Math.PI) d -= Math.PI * 2;
-      while (d < -Math.PI) d += Math.PI * 2;
-      const rate = 6.5 * (ptrActive ? U.clamp(0.5 + pm / 90, 0.5, 1.5) : 1);
-      const step = rate * dt;
-      this.angle += U.clamp(d, -step, step);
+      this.targetAngle = tx;
     }
+    let d = this.targetAngle - this.angle;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    const turnRate = 15;
+    const step = turnRate * dt;
+    if (Math.abs(d) <= step) {
+      this.angle = this.targetAngle;
+    } else {
+      this.angle += Math.sign(d) * step;
+    }
+    this.angle = Math.atan2(Math.sin(this.angle), Math.cos(this.angle));
+
     this.head.x += Math.cos(this.angle) * spd * dt;
     this.head.y += Math.sin(this.angle) * spd * dt;
     const mB = 16, mT = 40;
-    if (this.head.x < mB) { this.head.x = mB; this.angle = Math.PI - this.angle; }
-    else if (this.head.x > this.W - mB) { this.head.x = this.W - mB; this.angle = Math.PI - this.angle; }
-    if (this.head.y < mT) { this.head.y = mT; this.angle = -this.angle; }
-    else if (this.head.y > this.H - mB) { this.head.y = this.H - mB; this.angle = -this.angle; }
-    this.angle = U.clamp(this.angle, -Math.PI, Math.PI);
+    if (this.head.x < mB) { this.head.x = mB; this.angle = Math.PI - this.angle; this.targetAngle = this.angle; }
+    else if (this.head.x > this.W - mB) { this.head.x = this.W - mB; this.angle = Math.PI - this.angle; this.targetAngle = this.angle; }
+    if (this.head.y < mT) { this.head.y = mT; this.angle = -this.angle; this.targetAngle = this.angle; }
+    else if (this.head.y > this.H - mB) { this.head.y = this.H - mB; this.angle = -this.angle; this.targetAngle = this.angle; }
+    this.angle = Math.atan2(Math.sin(this.angle), Math.cos(this.angle));
+
     const t0 = this.trail[0];
     if (U.dist(this.head.x, this.head.y, t0.x, t0.y) > 3) this.trail.unshift({ x: this.head.x, y: this.head.y });
     const maxLen = this.tailLen + 120;
@@ -914,17 +929,17 @@ const Game = {
       const cl = Math.hypot(cx, cy) || 1;
       const px2 = this.head.x - e.x, py2 = this.head.y - e.y;
       const pl = Math.hypot(px2, py2) || 1;
-      let dx = (cx / cl) * 0.7 + (px2 / pl) * 0.3;
-      let dy = (cy / cl) * 0.7 + (py2 / pl) * 0.3;
-      const dl = Math.hypot(dx, dy) || 1;
-      e.x += (dx / dl) * es * dt;
-      e.y += (dy / dl) * es * dt;
+      let edx = (cx / cl) * 0.7 + (px2 / pl) * 0.3;
+      let edy = (cy / cl) * 0.7 + (py2 / pl) * 0.3;
+      const dl = Math.hypot(edx, edy) || 1;
+      e.x += (edx / dl) * es * dt;
+      e.y += (edy / dl) * es * dt;
       e.x = U.clamp(e.x, 10, this.W - 10);
       e.y = U.clamp(e.y, 10, this.H - 10);
     }
     if (this.t > this.SAFE) {
       let hitSelf = false;
-      const skip = Math.min(this.segs.length, 6);
+      const skip = Math.min(this.segs.length, 7);
       for (let i = skip; i < this.segs.length; i++) {
         const s = this.segs[i];
         if (U.circleHit({ x: this.head.x, y: this.head.y, r: this.head.r - 2 }, { x: s.x, y: s.y, r: 8 })) { hitSelf = true; break; }
