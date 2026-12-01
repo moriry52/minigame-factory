@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261202-050000-local-llm", "title": "影工場：逆転の軌道", "summary": "夕焼けの機械工場を横断。実体と「影」は同じ操作で動きますが、影は実体の位置を『光源（画面右上）』基準で反転・拡大した位置に現れます。影は障害物を貫通しますが、影の先端が障害物に重なると攻撃不能。実体の位置を調整し、影が障害物を避けた状態で敵に当てることを目指します。", "rules": ["画面左の仮想パッドで実体と影を同時に移動させます。影は実体の位置を光源（右上）基準で反転・1.5倍拡大した位置に描画されます。", "Aボタンで影の先端から実体方向へレーザーを発射します。", "攻撃発射時、影の軌道（実体から影の先端までの線分）が障害物と交差する場合、攻撃は遮断され無効になります。", "実体は敵弾や障害物に触れるとHP1減。HP0でゲームオーバー。", "3分以内に工場奥の「ボス歯車」を撃破してステージクリア。"], "controls": {"スマホ": "画面左半分の仮想パッドで上下左右に移動。右下のAボタンで攻撃。影の位置は実体の動きに連動して変化します。", "PC": "矢印キーで移動、Zキーで攻撃。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "仮想パッド", "buttons": [{"key": "A", "label": "影で攻撃"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261202-050000-local-llm", "title": "影工場：逆転の軌道", "summary": "夕焼けの機械工場を横断。実体と「影」は同じ操作で動きますが、影は実体の位置を『光源（画面右上）』基準で反転・拡大した位置に現れます。影は障害物を貫通しますが、影の先端が障害物に重なると攻撃不能。実体の位置を調整し、影が障害物を避けた状態で敵に当てることを目指します。", "rules": ["画面左の仮想パッドで実体と影を同時に移動させます。影は実体の位置を画面中心基準で反転・1.5倍拡大した位置に描画されます。", "Aボタンで影の先端から実体方向へレーザーを発射します。攻撃発射時、影の軌道（実体から影の先端までの線分）が障害物と交差する場合、攻撃は遮断され無効になります。", "実体は敵弾や障害物に触れるとHP1減。HP0でゲームオーバー。", "3分以内に工場奥の「ボス歯車」を撃破してステージクリア。"], "controls": {"スマホ": "画面左半分の仮想パッドで上下左右に移動。右下のAボタンで攻撃。影の位置は実体の動きに連動して変化します。", "PC": "矢印キーで移動、Zキーで攻撃。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "仮想パッド", "buttons": [{"key": "A", "label": "影で攻撃"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -722,7 +722,11 @@ const Game = {
     this.boss.x = this.bossWX - 240;
   },
   shadowTip() {
-    return { x: this.LX + (this.LX - this.px) * 1.5, y: this.LY + (this.LY - this.py) * 1.5 };
+    const W = this.api.W, H = this.api.H;
+    return {
+      x: U.clamp(W - this.px, 24, W - 24),
+      y: U.clamp(H - this.py, 34, H - 34)
+    };
   },
   segCirc(ax, ay, bx, by, cx, cy, r) {
     const U = this.api.util;
@@ -749,9 +753,10 @@ const Game = {
   toothCircles() {
     const out = [];
     const b = this.boss;
+    const bx = b.x - this.camX;
     for (let i = 0; i < 8; i++) {
       const a = b.ang + i * Math.PI / 4;
-      out.push({ x: b.x + Math.cos(a) * 115, y: b.y + Math.sin(a) * 115, r: 22 });
+      out.push({ x: bx + Math.cos(a) * 115, y: b.y + Math.sin(a) * 115, r: 22 });
     }
     return out;
   },
@@ -760,7 +765,7 @@ const Game = {
     if (this.bossMode) {
       const b = this.boss;
       if (!this.bossDefeated) {
-        out.push({ x: b.x, y: b.y, r: b.coreR + 6 });
+        out.push({ x: b.x - this.camX, y: b.y, r: b.coreR + 6 });
         for (let c of this.toothCircles()) out.push(c);
       }
     }
@@ -796,41 +801,61 @@ const Game = {
   tryShot() {
     const U = this.api.util;
     const s = this.shadowTip();
-    const blocked = this.bossMode && !this.bossDefeated &&
-      this.segCirc(this.px, this.py, s.x, s.y, this.boss.x, this.boss.y, this.boss.coreR + 4);
+    const cam = this.camX;
+    const bScreenX = this.boss.x - cam;
+
+    let blocked = false;
+    if (this.bossMode && !this.bossDefeated) {
+      if (this.segCirc(this.px, this.py, s.x, s.y, bScreenX, this.boss.y, this.boss.coreR + 4)) blocked = true;
+    }
+    if (!blocked) {
+      for (let o of this.obstacles) {
+        const sx = o.wx - cam;
+        if (sx + o.w < -20 || sx > this.api.W + 20) continue;
+        if (this.segRect(this.px, this.py, s.x, s.y, { x: sx, y: o.y, w: o.w, h: o.h })) {
+          blocked = true;
+          break;
+        }
+      }
+    }
+
     if (blocked) {
       this.blockFlash = 0.45;
       this.api.sound.tone(240, 0.12, 'square', 0.22, 180);
       this.burst(this.px, this.py, 4, '#9E9E9E', 60);
       return;
     }
+
     const dx = this.px - s.x, dy = this.py - s.y;
     const d = Math.hypot(dx, dy) || 1;
     const ux = dx / d, uy = dy / d;
     const ex = s.x + ux * (d + 1100), ey = s.y + uy * (d + 1100);
-    this.beams.push({ x1: s.x, y1: s.y, x2: ex, y2: ey, life: 0.16 });
+    this.beams.push({ x1: s.x, y1: s.y, x2: ex, y2: ey, life: 0.16, screen: true });
     this.api.sound.tone(880, 0.18, 'sawtooth', 0.22, 220);
+
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
-      if (this.segCirc(s.x, s.y, ex, ey, e.x, e.y, e.r)) {
-        this.burst(e.x, e.y, 14, '#FFD54F', 150);
+      const exs = e.x - cam;
+      if (this.segCirc(s.x, s.y, ex, ey, exs, e.y, e.r)) {
+        this.burst(exs, e.y, 14, '#FFD54F', 150);
         this.api.sound.play('hit');
         this.addScore(100);
         this.enemies.splice(i, 1);
       }
     }
+
     if (this.bossMode && !this.bossDefeated) {
       const b = this.boss;
-      if (this.segCirc(s.x, s.y, ex, ey, b.x, b.y, b.coreR)) {
+      if (this.segCirc(s.x, s.y, ex, ey, bScreenX, b.y, b.coreR)) {
         b.hp--;
         b.flash = 0.2;
         this.addScore(150);
-        this.burst(b.x, b.y, 10, '#FFD54F', 120);
+        this.burst(bScreenX, b.y, 10, '#FFD54F', 120);
         this.api.sound.play('hit');
         if (b.hp <= 0) {
           this.bossDefeated = true;
-          this.burst(b.x, b.y, 60, '#FFD54F', 300);
-          this.burst(b.x, b.y, 40, '#FF7043', 220);
+          this.burst(bScreenX, b.y, 60, '#FFD54F', 300);
+          this.burst(bScreenX, b.y, 40, '#FF7043', 220);
           this.addScore(2000);
           this.api.sound.play('explode');
           this.api.sound.play('clear');
@@ -891,7 +916,8 @@ const Game = {
         if (b.fireT <= 0) {
           b.fireT = Math.max(1.5, 2.6 - (1 - b.hp / b.maxHp) * 1.0);
           const n = 5 + Math.floor((1 - b.hp / b.maxHp) * 3);
-          const baseA = U.angle(b.x, b.y, this.px, this.py) + U.rand(-0.2, 0.2);
+          const bScreenX = b.x - this.camX;
+          const baseA = U.angle(bScreenX, b.y, this.px, this.py) + U.rand(-0.2, 0.2);
           const bs = 130 + (1 - b.hp / b.maxHp) * 60;
           for (let k = 0; k < n; k++) {
             const a = baseA + (k - (n - 1) / 2) * 0.22;
@@ -902,9 +928,10 @@ const Game = {
         const sc = this.solidCircles();
         for (let c of sc) if (U.circleHit({ x: this.px, y: this.py, r: 10 }, c)) this.hitPlayer();
       } else {
+        const bScreenX = b.x - this.camX;
         for (let k = 0; k < 3; k++) {
           const a = U.rand(0, Math.PI * 2), v = U.rand(60, 160);
-          this.particles.push({ x: b.x + Math.cos(a) * 30, y: b.y + Math.sin(a) * 30, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.8, max: 0.8, size: U.rand(2, 5), col: '#FFD54F' });
+          this.particles.push({ x: bScreenX + Math.cos(a) * 30, y: b.y + Math.sin(a) * 30, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.8, max: 0.8, size: U.rand(2, 5), col: '#FFD54F' });
         }
       }
     }
@@ -918,15 +945,16 @@ const Game = {
         e.ft -= dt;
         if (e.ft <= 0) {
           e.ft = e.fi;
-          const a = U.angle(e.x, e.y, this.px, this.py) + U.rand(-0.15, 0.15);
+          const exs = e.x - this.camX;
+          const a = U.angle(exs, e.y, this.px, this.py) + U.rand(-0.15, 0.15);
           const bs = 150 + elapsed * 0.4;
           this.bullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * bs, vy: Math.sin(a) * bs, r: 5 });
           this.api.sound.tone(500, 0.05, 'square', 0.06, 400);
         }
       }
-      if (this.iframes <= 0 && this.inv <= 0 && U.circleHit({ x: this.px, y: this.py, r: 10 }, { x: e.x, y: e.y, r: e.r })) {
+      if (this.iframes <= 0 && this.inv <= 0 && U.circleHit({ x: this.px, y: this.py, r: 10 }, { x: e.x - this.camX, y: e.y, r: e.r })) {
         this.hitPlayer();
-        this.burst(e.x, e.y, 10, '#FF7043', 120);
+        this.burst(e.x - this.camX, e.y, 10, '#FF7043', 120);
         this.enemies.splice(i, 1);
       }
     }
@@ -942,10 +970,11 @@ const Game = {
       }
       if (!dead && this.bossMode && !this.bossDefeated) {
         const b = this.boss;
-        if (U.circleHit({ x: bl.x, y: bl.y, r: bl.r }, { x: b.x, y: b.y, r: b.coreR + 4 })) dead = true;
-        else for (let c of this.toothCircles()) if (U.circleHit({ x: bl.x, y: bl.y, r: bl.r }, c)) { dead = true; break; }
+        const bScreenX = b.x - this.camX;
+        if (U.circleHit({ x: bl.x - this.camX, y: bl.y, r: bl.r }, { x: bScreenX, y: b.y, r: b.coreR + 4 })) dead = true;
+        else for (let c of this.toothCircles()) if (U.circleHit({ x: bl.x - this.camX, y: bl.y, r: bl.r }, c)) { dead = true; break; }
       }
-      if (!dead && this.iframes <= 0 && this.inv <= 0 && U.circleHit({ x: this.px, y: this.py, r: 10 }, bl)) {
+      if (!dead && this.iframes <= 0 && this.inv <= 0 && U.circleHit({ x: this.px, y: this.py, r: 10 }, { x: bl.x - this.camX, y: bl.y, r: bl.r })) {
         dead = true;
         this.hitPlayer();
       }
@@ -1083,9 +1112,10 @@ const Game = {
     }
     if (this.bossMode) {
       const b = this.boss;
+      const bx = b.x - cam;
       if (this.bossDefeated) {
         ctx.save();
-        ctx.translate(b.x, b.y);
+        ctx.translate(bx, b.y);
         ctx.rotate(b.ang * 0.3);
         ctx.globalAlpha = 0.3;
         ctx.fillStyle = '#000000';
@@ -1094,28 +1124,28 @@ const Game = {
         ctx.globalAlpha = 1;
       } else {
         ctx.save();
-        ctx.translate(b.x, b.y);
+        ctx.translate(bx, b.y);
         ctx.rotate(b.ang);
         ctx.fillStyle = '#000000';
         this.drawGearShape(ctx, b.r, 8, 26, 40);
         ctx.restore();
-        const cg = ctx.createRadialGradient(b.x, b.y, 2, b.x, b.y, b.coreR + 10);
+        const cg = ctx.createRadialGradient(bx, b.y, 2, bx, b.y, b.coreR + 10);
         cg.addColorStop(0, '#FFF9C4');
         cg.addColorStop(0.5, '#FFD54F');
         cg.addColorStop(1, '#FF7043');
         ctx.fillStyle = cg;
         ctx.beginPath();
-        ctx.arc(b.x, b.y, b.coreR, 0, Math.PI * 2);
+        ctx.arc(bx, b.y, b.coreR, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = 'rgba(0,0,0,0.85)';
         ctx.beginPath();
-        ctx.arc(b.x, b.y, b.coreR * 0.45, 0, Math.PI * 2);
+        ctx.arc(bx, b.y, b.coreR * 0.45, 0, Math.PI * 2);
         ctx.fill();
         if (b.flash > 0) {
           ctx.globalAlpha = b.flash * 3;
           ctx.fillStyle = '#FFFFFF';
           ctx.beginPath();
-          ctx.arc(b.x, b.y, b.coreR + 6, 0, Math.PI * 2);
+          ctx.arc(bx, b.y, b.coreR + 6, 0, Math.PI * 2);
           ctx.fill();
           ctx.globalAlpha = 1;
         }
@@ -1148,7 +1178,8 @@ const Game = {
       ctx.fill();
     }
     for (let bm of this.beams) {
-      const sx1 = bm.x1 - cam, sx2 = bm.x2 - cam;
+      const sx1 = bm.screen ? bm.x1 : bm.x1 - cam;
+      const sx2 = bm.screen ? bm.x2 : bm.x2 - cam;
       const a = Math.max(0, bm.life / 0.16);
       ctx.strokeStyle = U.hsl(45, 100, 70, a * 0.35);
       ctx.lineWidth = 9;
@@ -1165,7 +1196,7 @@ const Game = {
       ctx.stroke();
     }
     const s = this.shadowTip();
-    const ssx = s.x - cam;
+    const ssx = s.x;
     const dx = this.px - s.x, dy = this.py - s.y;
     const dd = Math.hypot(dx, dy) || 1;
     const ux = dx / dd, uy = dy / dd;
