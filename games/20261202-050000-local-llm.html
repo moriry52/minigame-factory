@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261202-050000-local-llm", "title": "影工場：逆転の軌道", "summary": "夕焼けの機械工場を横断。実体と「影」は同じ操作で動きますが、影は実体の位置を『光源（画面右上）』基準で反転・拡大した位置に現れます。影は障害物を貫通しますが、影の先端が障害物に重なると攻撃不能。実体の位置を調整し、影が障害物を避けた状態で敵に当てることを目指します。", "rules": ["画面左の仮想パッドで実体と影を同時に移動させます。影は実体の位置を画面中心基準で反転・1.5倍拡大した位置に描画されます。", "Aボタンで影の先端から実体方向へレーザーを発射します。攻撃発射時、影の軌道（実体から影の先端までの線分）が障害物と交差する場合、攻撃は遮断され無効になります。", "実体は敵弾や障害物に触れるとHP1減。HP0でゲームオーバー。", "3分以内に工場奥の「ボス歯車」を撃破してステージクリア。"], "controls": {"スマホ": "画面左半分の仮想パッドで上下左右に移動。右下のAボタンで攻撃。影の位置は実体の動きに連動して変化します。", "PC": "矢印キーで移動、Zキーで攻撃。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "仮想パッド", "buttons": [{"key": "A", "label": "影で攻撃"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261202-050000-local-llm", "title": "影工場：逆転の軌道", "summary": "夕焼けの機械工場を横断。実体と「影」は同じ操作で動きますが、影は実体の位置を『光源（画面右上）』基準で反転・拡大した位置に現れます。影は障害物を貫通しますが、影の先端が障害物に重なると攻撃不能。実体の位置を調整し、影が障害物を避けた状態で敵に当てることを目指します。", "rules": ["画面左の仮想パッドで実体と影を同時に移動させます。影は実体の位置を画面の上下左右を反転した位置に描画されます。", "Aボタンで実体から影の先端方向へレーザーを発射します。攻撃発射時、実体から影の先端を越えた先の線分が障害物と交差する場合、攻撃は遮断され無効になります。", "実体は敵弾や障害物に触れるとHP1減。HP0でゲームオーバー。", "3分以内に工場奥の「ボス歯車」を撃破してステージクリア。"], "controls": {"スマホ": "画面左半分の仮想パッドで上下左右に移動。右下のAボタンで攻撃。影の位置は実体の動きに連動して変化します。", "PC": "矢印キーで移動、Zキーで攻撃。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "仮想パッド", "buttons": [{"key": "A", "label": "影で攻撃"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -680,7 +680,9 @@ const Game = {
     this.api = api;
     this.LX = api.W; this.LY = 0;
     this.T = 180; this.over = false;
-    this.hp = 3; this.inv = 3; this.iframes = 0;
+    this.maxHp = 10;
+    this.hp = 10;
+    this.inv = 3; this.iframes = 0;
     this.px = 120; this.py = 200;
     this.camX = 0; this.bossMode = false; this.bossDefeated = false;
     this.boss = { x: 0, y: 185, r: 140, coreR: 26, hp: 26, maxHp: 26, ang: 0, spin: 0.55, fireT: 2.4, flash: 0 };
@@ -1068,7 +1070,7 @@ const Game = {
   draw(ctx) {
     const U = this.api.util, W = this.api.W, H = this.api.H;
     const elapsed = 180 - this.T;
-    const dark = (3 - this.hp) * 0.09;
+    const dark = (1 - this.hp / this.maxHp) * 0.18;
     const danger = this.T < 30 ? (1 - this.T / 30) : 0;
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, U.hsl(24 - danger * 10, 90 - dark * 60, 58 - dark * 25 + danger * 4));
@@ -1298,8 +1300,8 @@ const Game = {
       ctx.fillRect(0, 0, W, H);
     }
     ctx.textAlign = 'left';
-    for (let i = 0; i < 3; i++) {
-      const hx = 16 + i * 22, hy = 14;
+    for (let i = 0; i < this.maxHp; i++) {
+      const hx = 14 + i * 18, hy = 14;
       ctx.fillStyle = i < this.hp ? '#000000' : U.hsl(28, 90, 60, 0.85);
       ctx.beginPath();
       ctx.moveTo(hx, hy + 4);
