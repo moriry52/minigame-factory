@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261202-170004-local-llm", "title": "圧縮工場：赤い芯", "summary": "狭まり続ける機械工場で、赤い安全コアを操り、空間の『狭さ』そのものを武器にして出口の圧縮ゲートを突破せよ。", "rules": ["上下左右に迫る鋼鉄の壁をスワイプで回避し、中央の赤いコアを保護する", "壁に触れるとコアが消耗し、全滅すると即失敗", "画面に現れる『油圧シリンダー（敵）』をスワイプで撃退する", "【重要】壁が一定距離まで近づくと、その壁を『押し返す』ための反動が発生する。この反動を敵に当てると、敵を破壊し、さらに壁をわずかに押し退けることができる", "約60秒後、奥（上方向）に現れる『解放ゲート』に到達してステージクリア"], "controls": {"スマホ": "画面を上下左右にスワイプして移動、タップで攻撃（またはスワイプの勢いで敵にぶつかると攻撃）", "PC": "矢印キーで移動、スペースキーで攻撃"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "タップ/スワイプ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261202-170004-local-llm", "title": "圧縮工場：赤い芯", "summary": "狭まり続ける機械工場で、赤い安全コアを操り、空間の『狭さ』そのものを武器にして出口の圧縮ゲートを突破せよ。", "rules": ["上下左右に迫る鋼鉄の壁をスワイプで回避し、中央の赤いコアを保護する", "壁に触れるとコアが消耗し、全滅すると即失敗", "画面に現れる『油圧シリンダー（敵）』をスワイプで撃退する", "【重要】壁が一定距離まで近づくと、その壁を『押し返す』ための反動が発生する。この反動を敵に当てると、敵を破壊し、さらに壁をわずかに押し退けることができる", "約56秒後、奥（上方向）に現れる『解放ゲート』に到達してステージクリア"], "controls": {"スマホ": "画面を上下左右にさっと払う（スワイプ）で移動、タップで攻撃", "PC": "矢印キーで移動、クリックで攻撃"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "タップ/スワイプ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -684,6 +684,17 @@ const Game = {
     this.R = 12;
     this.ZONE = 24;
     this.GATE_T = 56;
+
+    // 速度調整用。スワイプの勢い・最大速度・減衰をここで変えやすいようにする。
+    this.MOVE = {
+      swipeImpulse: 180,
+      maxSpeed: 300,
+      accel: 820,
+      dampKey: 1.5,
+      dampFree: 4.5,
+      perpendicular: 0.55
+    };
+
     this.P = { x: this.W / 2, y: this.H / 2, vx: 0, vy: 0, hp: 5, maxHp: 5, inv: 3.2, cd: 0, face: -Math.PI / 2, pulse: 0 };
     this.walls = { L: 56, T: 56, R: 56, B: 56 };
     this.gauge = 0;
@@ -789,6 +800,7 @@ const Game = {
   update(dt) {
     const api = this.api, U = api.util, P = this.P, w = this.walls;
     const t = Number.isFinite(api.time) ? api.time : 0;
+    const M = this.MOVE;
     if (P.inv > 0) P.inv -= dt;
     if (P.cd > 0) P.cd -= dt;
     P.pulse += dt;
@@ -819,18 +831,38 @@ const Game = {
       ax /= l; ay /= l;
       P.face = Math.atan2(ay, ax);
     }
-    if (inp.swipe === 'left' || inp.leftPressed) { P.vx -= 300; P.vy *= 0.55; P.face = Math.PI; api.sound.tone(300, 0.05, 'sine', 0.1, 500); }
-    else if (inp.swipe === 'right' || inp.rightPressed) { P.vx += 300; P.vy *= 0.55; P.face = 0; api.sound.tone(300, 0.05, 'sine', 0.1, 500); }
-    else if (inp.swipe === 'up' || inp.upPressed) { P.vy -= 300; P.vx *= 0.55; P.face = -Math.PI / 2; api.sound.tone(300, 0.05, 'sine', 0.1, 500); }
-    else if (inp.swipe === 'down' || inp.downPressed) { P.vy += 300; P.vx *= 0.55; P.face = Math.PI / 2; api.sound.tone(300, 0.05, 'sine', 0.1, 500); }
+    if (inp.swipe === 'left' || inp.leftPressed) {
+      P.vx -= M.swipeImpulse;
+      P.vy *= M.perpendicular;
+      P.face = Math.PI;
+      api.sound.tone(300, 0.05, 'sine', 0.1, 500);
+    } else if (inp.swipe === 'right' || inp.rightPressed) {
+      P.vx += M.swipeImpulse;
+      P.vy *= M.perpendicular;
+      P.face = 0;
+      api.sound.tone(300, 0.05, 'sine', 0.1, 500);
+    } else if (inp.swipe === 'up' || inp.upPressed) {
+      P.vy -= M.swipeImpulse;
+      P.vx *= M.perpendicular;
+      P.face = -Math.PI / 2;
+      api.sound.tone(300, 0.05, 'sine', 0.1, 500);
+    } else if (inp.swipe === 'down' || inp.downPressed) {
+      P.vy += M.swipeImpulse;
+      P.vx *= M.perpendicular;
+      P.face = Math.PI / 2;
+      api.sound.tone(300, 0.05, 'sine', 0.1, 500);
+    }
     if (inp.tap || inp.aPressed || inp.bPressed) this.shoot();
-    P.vx += ax * 950 * dt;
-    P.vy += ay * 950 * dt;
-    const damp = Math.exp((key ? 1.1 : 3.4) * dt);
+    P.vx += ax * M.accel * dt;
+    P.vy += ay * M.accel * dt;
+    const damp = Math.exp((key ? M.dampKey : M.dampFree) * dt);
     P.vx *= damp;
     P.vy *= damp;
     const sp = Math.hypot(P.vx, P.vy);
-    if (sp > 380) { P.vx *= 380 / sp; P.vy *= 380 / sp; }
+    if (sp > M.maxSpeed) {
+      P.vx *= M.maxSpeed / sp;
+      P.vy *= M.maxSpeed / sp;
+    }
     P.x += P.vx * dt;
     P.y += P.vy * dt;
     const dL = P.x - this.R - w.L, dT = P.y - this.R - w.T, dR = (this.W - w.R) - (P.x + this.R), dB = (this.H - w.B) - (P.y + this.R);
