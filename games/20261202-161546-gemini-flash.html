@@ -690,7 +690,6 @@ const Game = {
     this.camera.far = 160;
     this.camera.updateProjectionMatrix();
 
-    // パステル調の明るい森のサーキット
     const skyColor = 0xDDF3FF;
     this.scene.background = new THREE.Color(skyColor);
     this.scene.fog = new THREE.Fog(skyColor, 40, 130);
@@ -700,12 +699,11 @@ const Game = {
     dir.position.set(30, 50, 20);
     this.scene.add(hemi, dir);
 
-    // 共通マテリアル
     this.mat = {
-      ground: new THREE.MeshStandardMaterial({ color: 0x72A859, roughness: 0.95 }), // 深みのある草原グリーン
-      road: new THREE.MeshStandardMaterial({ color: 0xD7B88A, roughness: 0.8, side: THREE.DoubleSide }), // 明るいベージュ土道
-      curbRed: new THREE.MeshStandardMaterial({ color: 0xE85D4E, roughness: 0.7, side: THREE.DoubleSide }), // 縁石 赤
-      curbWhite: new THREE.MeshStandardMaterial({ color: 0xFFF9E8, roughness: 0.7, side: THREE.DoubleSide }), // 縁石 白
+      ground: new THREE.MeshStandardMaterial({ color: 0x72A859, roughness: 0.95 }),
+      road: new THREE.MeshStandardMaterial({ color: 0xD7B88A, roughness: 0.8, side: THREE.DoubleSide }),
+      curbRed: new THREE.MeshStandardMaterial({ color: 0xE85D4E, roughness: 0.7, side: THREE.DoubleSide }),
+      curbWhite: new THREE.MeshStandardMaterial({ color: 0xFFF9E8, roughness: 0.7, side: THREE.DoubleSide }),
       centerLine: new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.6, transparent: true, opacity: 0.85 }),
       woodDark: new THREE.MeshStandardMaterial({ color: 0x7A5333, roughness: 0.8 }),
       woodLight: new THREE.MeshStandardMaterial({ color: 0xC89F77, roughness: 0.75 }),
@@ -722,7 +720,6 @@ const Game = {
       wind: new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.6 })
     };
 
-    // コースカーブ定義（閉じたなめらかな森のオーバル＆ワインディング）
     const coursePts = [
       new THREE.Vector3(0, 0, 0),
       new THREE.Vector3(25, 0, 45),
@@ -741,10 +738,14 @@ const Game = {
     this.trackLength = this.curve.getLength();
     this.roadWidth = 10.5;
 
+    this.tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+    this.tmpVec1 = new THREE.Vector3();
+    this.tmpVec2 = new THREE.Vector3();
+    this.tmpVec3 = new THREE.Vector3();
+
     this.buildGroundAndTrack();
     this.buildScenery();
 
-    // 参加者設定 (自機: クマ、他5台: ウサギ, リス, シカ, タヌキ, キツネ)
     this.racers = [];
     const colors = [
       { body: 0x8D5B36, ear: 0xDDB892, name: 'クマ(あなた)' },
@@ -771,6 +772,7 @@ const Game = {
         baseSpeed: isPlayer ? 32 : (30.5 + Math.random() * 2.2),
         maxSpeed: 38,
         spinTimer: 0,
+        spinAngle: 0,
         boostTimer: 0,
         slipstreamTimer: 0,
         lap: 1,
@@ -781,10 +783,9 @@ const Game = {
     this.player = this.racers[0];
     this.totalLaps = 3;
     this.gameFinished = false;
-    this.finishRank = 6;
+    this.ended = false;
     this.gameTime = 0;
 
-    // アイテムボックス（ふしぎな木の実）
     this.itemBoxes = [];
     this.boxGroup = new THREE.Group();
     this.scene.add(this.boxGroup);
@@ -803,8 +804,9 @@ const Game = {
 
     this.acorns = [];
     this.honeys = [];
+    this.acornGeo = new THREE.SphereGeometry(0.42, 8, 8);
+    this.honeyGeo = new THREE.CylinderGeometry(0.85, 0.85, 0.08, 12);
 
-    // ドラフト加速エフェクト用メッシュ
     this.draftWind = new THREE.Mesh(
       new THREE.CylinderGeometry(0.9, 1.4, 3.2, 8, 1, true),
       this.mat.wind
@@ -819,7 +821,7 @@ const Game = {
 
   playTone(freq, duration, type = 'sine', gainVal = 0.15) {
     try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const AudioCtx = (typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)) || null;
       if (!this.audioCtx && AudioCtx) {
         this.audioCtx = new AudioCtx();
       }
@@ -847,18 +849,15 @@ const Game = {
     const bodyMat = new THREE.MeshStandardMaterial({ color: colorTheme.body, roughness: 0.7 });
     const earMat = new THREE.MeshStandardMaterial({ color: colorTheme.ear, roughness: 0.8 });
 
-    // 車体（丸太のくりぬき風）
     const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.45, 2.3), this.mat.woodLight);
     chassis.position.y = 0.4;
     g.add(chassis);
 
-    // バンパー
     const bFront = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.7, 8), this.mat.woodDark);
     bFront.rotation.z = Math.PI / 2;
     bFront.position.set(0, 0.35, 1.15);
     g.add(bFront);
 
-    // 木製タイヤ 4つ
     const tireGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.28, 12);
     tireGeo.rotateZ(Math.PI / 2);
     const pos = [
@@ -873,26 +872,22 @@ const Game = {
       g.add(tire);
     });
 
-    // ドライバー（動物の頭部）
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 12), bodyMat);
     head.position.set(0, 1.1, -0.05);
     g.add(head);
 
-    // 耳
     const ear1 = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), earMat);
     ear1.position.set(-0.35, 1.55, -0.05);
     const ear2 = ear1.clone();
     ear2.position.set(0.35, 1.55, -0.05);
     g.add(ear1, ear2);
 
-    // 鼻
     const snout = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), earMat);
     snout.position.set(0, 1.0, 0.45);
     const nose = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), this.mat.wheel);
     nose.position.set(0, 1.08, 0.62);
     g.add(snout, nose);
 
-    // 目
     const eye1 = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 6), this.mat.wheel);
     eye1.position.set(-0.18, 1.2, 0.45);
     const eye2 = eye1.clone();
@@ -905,14 +900,12 @@ const Game = {
   buildGroundAndTrack() {
     const THREE = this.THREE;
 
-    // 広大な草地 (Y = 0)
     const groundGeo = new THREE.PlaneGeometry(350, 350);
     const ground = new THREE.Mesh(groundGeo, this.mat.ground);
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = 0;
     this.scene.add(ground);
 
-    // コース帯状メッシュ（上面を向く正しいワインディング順序で構築）
     const segments = 240;
     const roadGeo = new THREE.BufferGeometry();
     const positions = [];
@@ -922,7 +915,6 @@ const Game = {
     const curbWidth = 0.8;
     const halfW = this.roadWidth * 0.5;
 
-    // 縁石用メッシュ (左右)
     const curbGeoL = new THREE.BufferGeometry();
     const curbGeoR = new THREE.BufferGeometry();
     const posCL = [], indCL = [];
@@ -937,25 +929,21 @@ const Game = {
       const left = pt.clone().addScaledVector(normal, halfW);
       const right = pt.clone().addScaledVector(normal, -halfW);
 
-      // 道路本体 (Y = 0.05 で草地より浮かせ、Zファイティング防止)
       positions.push(left.x, 0.05, left.z);
       positions.push(right.x, 0.05, right.z);
       uvs.push(0, u * 35);
       uvs.push(1, u * 35);
 
-      // 上面を向く三角形インデックス順序 (row, row+2, row+1)
       if (i < segments) {
         const row = i * 2;
         indices.push(row, row + 2, row + 1);
         indices.push(row + 1, row + 2, row + 3);
       }
 
-      // 左縁石 (halfW 〜 halfW + curbWidth)
       const curbLeftOut = pt.clone().addScaledVector(normal, halfW + curbWidth);
       posCL.push(curbLeftOut.x, 0.08, curbLeftOut.z);
       posCL.push(left.x, 0.08, left.z);
 
-      // 右縁石 (-halfW - curbWidth 〜 -halfW)
       const curbRightOut = pt.clone().addScaledVector(normal, -halfW - curbWidth);
       posCR.push(right.x, 0.08, right.z);
       posCR.push(curbRightOut.x, 0.08, curbRightOut.z);
@@ -976,7 +964,6 @@ const Game = {
     const roadMesh = new THREE.Mesh(roadGeo, this.mat.road);
     this.scene.add(roadMesh);
 
-    // 縁石メッシュをコース両脇に配置（赤白ブロックで視認性を劇的に向上）
     curbGeoL.setAttribute('position', new THREE.Float32BufferAttribute(posCL, 3));
     curbGeoL.setIndex(indCL);
     curbGeoL.computeVertexNormals();
@@ -989,7 +976,6 @@ const Game = {
     const curbMeshR = new THREE.Mesh(curbGeoR, this.mat.curbWhite);
     this.scene.add(curbMeshR);
 
-    // センター白線点線の設置
     const centerDashGeo = new THREE.BoxGeometry(0.35, 0.03, 2.2);
     for (let i = 0; i < 90; i++) {
       const u = i / 90;
@@ -1001,7 +987,6 @@ const Game = {
       this.scene.add(dash);
     }
 
-    // スタート/ゴールゲート
     const gateGroup = new THREE.Group();
     const pole1 = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 4.5), this.mat.woodDark);
     pole1.position.set(-this.roadWidth * 0.5 - 1.2, 2.25, 0);
@@ -1052,7 +1037,6 @@ const Game = {
       this.scene.add(tree);
     }
 
-    // キノコ
     const mushGeo = new THREE.SphereGeometry(0.4, 8, 8, 0, Math.PI * 2, 0, Math.PI * 0.5);
     const mushStemGeo = new THREE.CylinderGeometry(0.12, 0.16, 0.45, 6);
     for (let i = 0; i < 40; i++) {
@@ -1097,8 +1081,7 @@ const Game = {
   },
 
   spawnAcorn(launcher) {
-    const THREE = this.THREE;
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), this.mat.acorn);
+    const mesh = new THREE.Mesh(this.acornGeo, this.mat.acorn);
     mesh.position.copy(launcher.mesh.position).add(new THREE.Vector3(0, 0.6, 0));
     this.scene.add(mesh);
     this.acorns.push({
@@ -1111,8 +1094,7 @@ const Game = {
   },
 
   spawnHoney(dropper) {
-    const THREE = this.THREE;
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.08, 12), this.mat.honey);
+    const mesh = new THREE.Mesh(this.honeyGeo, this.mat.honey);
     mesh.position.copy(dropper.mesh.position);
     mesh.position.y = 0.08;
     this.scene.add(mesh);
@@ -1126,32 +1108,36 @@ const Game = {
   },
 
   update(dt) {
+    if (this.ended) return;
+
     const input = this.api.input;
     this.gameTime += dt;
 
-    // --- 操作受付 (ドラッグ相対移動 or 矢印キー) ---
-    let steerDelta = 0;
-    if (input.pointer.down) {
-      steerDelta = input.pointer.dx * 0.055;
+    let offsetDelta = 0;
+    if (input.pointer && input.pointer.down) {
+      offsetDelta += input.pointer.dx * 0.06;
     }
-    if (input.left) steerDelta -= dt * 2.8;
-    if (input.right) steerDelta += dt * 2.8;
+    if (input.left) offsetDelta -= dt * 12;
+    if (input.right) offsetDelta += dt * 12;
 
-    this.player.offset += steerDelta * 7.5;
+    const maxOffsetDelta = dt * 20 + 0.12;
+    offsetDelta = Math.max(-maxOffsetDelta, Math.min(maxOffsetDelta, offsetDelta));
+    const steerInput = maxOffsetDelta > 0 ? offsetDelta / maxOffsetDelta : 0;
+
+    this.player.offset += offsetDelta;
     this.player.offset = Math.max(-this.roadWidth * 0.72, Math.min(this.roadWidth * 0.72, this.player.offset));
 
-    // コース境界（道路外）草地減速判定
     const isOffroad = Math.abs(this.player.offset) > (this.roadWidth * 0.5 - 0.2);
 
-    // --- レーサーたちの更新 ---
     for (let i = 0; i < this.racers.length; i++) {
       const racer = this.racers[i];
 
       if (racer.spinTimer > 0) {
         racer.spinTimer -= dt;
+        racer.spinAngle += dt * 14;
         racer.speed = Math.max(0, racer.speed - dt * 35);
-        racer.mesh.rotation.y += dt * 14;
       } else {
+        racer.spinAngle = 0;
         let targetSpeed = racer.baseSpeed;
 
         if (racer.boostTimer > 0) {
@@ -1159,7 +1145,6 @@ const Game = {
           targetSpeed += 14.0;
         }
 
-        // ドラフト加速 (プレイヤーのみ判定)
         if (racer.isPlayer) {
           let inDraft = false;
           for (let j = 1; j < this.racers.length; j++) {
@@ -1186,10 +1171,9 @@ const Game = {
           }
 
           if (isOffroad) {
-            targetSpeed *= 0.48; // 草むらで大きく減速
+            targetSpeed *= 0.48;
           }
         } else {
-          // AIの左右揺らぎ
           racer.offset += Math.sin(this.gameTime * 1.5 + racer.id * 2) * dt * 1.4;
           racer.offset = Math.max(-this.roadWidth * 0.4, Math.min(this.roadWidth * 0.4, racer.offset));
         }
@@ -1199,7 +1183,6 @@ const Game = {
 
       racer.dist += racer.speed * dt;
 
-      // ラップ更新
       const prevLap = racer.lap;
       const currentLap = Math.floor(racer.dist / this.trackLength) + 1;
       if (currentLap > prevLap) {
@@ -1213,7 +1196,6 @@ const Game = {
         racer.finishTime = this.gameTime;
       }
 
-      // 3D座標の更新
       const uNorm = ((racer.dist % this.trackLength) + this.trackLength) % this.trackLength / this.trackLength;
       const trackPt = this.curve.getPointAt(uNorm);
       const trackTan = this.curve.getTangentAt(uNorm).normalize();
@@ -1222,20 +1204,15 @@ const Game = {
       const finalPos = trackPt.clone().addScaledVector(trackNorm, racer.offset);
       racer.mesh.position.set(finalPos.x, trackPt.y, finalPos.z);
 
-      if (racer.spinTimer <= 0) {
-        const lookTarget = finalPos.clone().add(trackTan);
-        racer.mesh.lookAt(lookTarget);
-        if (racer.isPlayer) {
-          racer.mesh.rotation.z = -steerDelta * 0.4;
-        }
-      }
+      const yaw = Math.atan2(trackTan.x, trackTan.z);
+      const roll = racer.isPlayer ? -steerInput * 0.28 : 0;
+      this.tmpEuler.set(0, yaw + racer.spinAngle, roll, 'YXZ');
+      racer.mesh.quaternion.setFromEuler(this.tmpEuler);
     }
 
-    // 順位判定
     const rankList = [...this.racers].sort((a, b) => b.dist - a.dist);
     const playerRank = rankList.findIndex(r => r.isPlayer) + 1;
 
-    // --- アイテムボックスとの当たり判定 ---
     const boxSpinSpeed = dt * 2.5;
     for (const box of this.itemBoxes) {
       box.mesh.rotation.y += boxSpinSpeed;
@@ -1264,7 +1241,6 @@ const Game = {
       }
     }
 
-    // --- どんぐりロケット更新 ---
     for (let i = this.acorns.length - 1; i >= 0; i--) {
       const ac = this.acorns[i];
       ac.dist += 48 * dt;
@@ -1292,7 +1268,6 @@ const Game = {
       }
     }
 
-    // --- ハチミツ罠更新 ---
     for (let i = this.honeys.length - 1; i >= 0; i--) {
       const h = this.honeys[i];
       h.life -= dt;
@@ -1312,14 +1287,12 @@ const Game = {
       }
     }
 
-    // 走行音
     if (this.gameTime - this.lastPopTime > 0.28 && this.player.speed > 5) {
       this.lastPopTime = this.gameTime;
       const freq = 120 + (this.player.speed / 40) * 80;
       this.playTone(freq, 0.05, 'triangle', 0.04);
     }
 
-    // --- カメラの追従（木製カートの後方やや上） ---
     const pPos = this.player.mesh.position;
     const pU = ((this.player.dist % this.trackLength) + this.trackLength) % this.trackLength / this.trackLength;
     const pTan = this.curve.getTangentAt(pU).normalize();
@@ -1329,7 +1302,6 @@ const Game = {
 
     this.api.setScore(Math.floor(this.player.dist * 10));
 
-    // --- HUD 描画 ---
     const rankSuffix = ['1st', '2nd', '3rd', '4th', '5th', '6th'][playerRank - 1] || '6th';
     const displayLap = Math.min(this.totalLaps, this.player.lap);
     const offroadWarn = isOffroad ? ' ⚠くさむら減速!' : '';
@@ -1339,10 +1311,10 @@ const Game = {
       `🏁 順位: ${rankSuffix} | ラップ: ${displayLap}/${this.totalLaps}${offroadWarn}${draftText}`
     );
 
-    // --- 勝敗終了判定（3秒ルール保護） ---
     if (this.gameTime >= 3.0 && !this.gameFinished) {
       if (this.player.lap > this.totalLaps) {
         this.gameFinished = true;
+        this.ended = true;
         if (playerRank === 1) {
           this.playTone(880, 0.6, 'triangle');
           this.api.clear();
@@ -1354,6 +1326,8 @@ const Game = {
         const finishedCount = this.racers.filter(r => r.finishTime > 0).length;
         if (finishedCount >= 5 && this.player.lap < this.totalLaps) {
           this.gameFinished = true;
+          this.ended = true;
+          this.playTone(220, 0.6, 'sawtooth');
           this.api.gameOver();
         }
       }
