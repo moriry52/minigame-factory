@@ -700,6 +700,7 @@ const Game = {
     camera.fov = 65;
     camera.near = 0.5;
     camera.far = 160;
+    camera.up.set(0, 1, 0);
     camera.updateProjectionMatrix();
 
     // 共通マテリアル（クレヨン・パステル調）
@@ -792,11 +793,15 @@ const Game = {
     // 初期グリッド配置
     this.allRacers.forEach((r, idx) => {
       r.dist = -8 * (idx + 1);
+      r.totalDist = r.dist;
       r.offset = (idx % 2 === 0 ? -1.8 : 1.8);
       r.speed = 0;
       r.lap = 1;
       r.jumpY = 0;
       r.jumpV = 0;
+      r.spinT = 0;
+      r.spinAngle = 0;
+      r.tilt = 0;
       this.updateRacerPose(r, 0);
     });
 
@@ -931,6 +936,7 @@ const Game = {
   createRacer(opt) {
     const T = this.T;
     const group = new T.Group();
+    group.rotation.order = 'YXZ';
 
     // どんぐり型カートボディ
     const bodyGeo = new T.SphereGeometry(0.85, 12, 10);
@@ -1008,6 +1014,7 @@ const Game = {
       jumpY: 0,
       jumpV: 0,
       spinT: 0,
+      spinAngle: 0,
       tilt: 0,
     };
   },
@@ -1156,6 +1163,7 @@ const Game = {
       this.countdown -= dt;
       const cnt = Math.ceil(this.countdown);
       api.hud(`🏁 スタートまで: ${cnt} 秒！ 画面ドラッグでステア`);
+      this.updateCamera(dt);
       return;
     }
 
@@ -1274,7 +1282,9 @@ const Game = {
     if (this.player.spinT > 0) {
       this.player.spinT -= dt;
       targetSpeed *= 0.3;
-      this.player.mesh.rotation.y += dt * 14;
+      this.player.spinAngle += dt * 14;
+    } else {
+      this.player.spinAngle = 0;
     }
 
     this.player.speed = this.lerp(this.player.speed, targetSpeed, dt * 2.5);
@@ -1312,7 +1322,10 @@ const Game = {
         r.offset = this.lerp(r.offset, r.baseOffset + Math.sin(r.totalDist * 0.05) * 1.0, dt * 1.5);
         if (r.spinT > 0) {
           r.spinT -= dt;
+          r.spinAngle += dt * 12;
           targetSpd *= 0.3;
+        } else {
+          r.spinAngle = 0;
         }
         r.speed = this.lerp(r.speed, targetSpd, dt * 2.0);
       }
@@ -1334,7 +1347,7 @@ const Game = {
   },
 
   updateRacerPose(r, dt) {
-    const u = ((r.dist % this.trackLength) + this.trackLength) % this.trackLength / this.trackLength;
+    const u = (((r.dist % this.trackLength) + this.trackLength) % this.trackLength) / this.trackLength;
     const pt = this.getTrackPoint(u);
     const tang = this.getTrackTangent(u);
     const norm = new this.T.Vector3(-tang.z, 0, tang.x);
@@ -1344,18 +1357,19 @@ const Game = {
 
     r.mesh.position.copy(worldPos);
 
-    if (r.spinT <= 0) {
-      const lookPos = worldPos.clone().add(tang);
-      r.mesh.lookAt(lookPos);
-      if (r.isPlayer) {
-        r.mesh.rotation.z = r.tilt;
-      }
-    }
+    // lookAt ではなく yaw を直接決める。
+    // 180度付近で Euler XYZ に x=π が混ざって上下が反転するのを防ぐ。
+    const baseYaw = Math.atan2(tang.x, tang.z);
+    const spinYaw = r.spinT > 0 ? r.spinAngle : 0;
+    const roll = r.isPlayer ? r.tilt : 0;
+
+    r.mesh.rotation.order = 'YXZ';
+    r.mesh.rotation.set(0, baseYaw + spinYaw, roll);
 
     // 車輪回転
-    const roll = (r.speed * dt) / 0.3;
+    const rollSpeed = (r.speed * dt) / 0.3;
     r.wheels.forEach(w => {
-      w.rotation.x += roll;
+      w.rotation.x += rollSpeed;
     });
   },
 
@@ -1401,7 +1415,7 @@ const Game = {
   updateCamera(dt) {
     const T = this.T;
     const pMesh = this.player.mesh;
-    const u = ((this.player.dist % this.trackLength) + this.trackLength) % this.trackLength / this.trackLength;
+    const u = (((this.player.dist % this.trackLength) + this.trackLength) % this.trackLength) / this.trackLength;
     const tang = this.getTrackTangent(u);
 
     // 自機の後方上部に追従（縦長画面に合わせて少し高め・引き気味）
@@ -1414,6 +1428,7 @@ const Game = {
 
     const lookTarget = pMesh.position.clone().addScaledVector(tang, 4.0).add(new T.Vector3(0, 1.2, 0));
     this.camTarget.lerp(lookTarget, dt * 10);
+    this.api.camera.up.set(0, 1, 0);
     this.api.camera.lookAt(this.camTarget);
   },
 
