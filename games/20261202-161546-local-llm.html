@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261202-161546-local-llm", "title": "どうぶつ森サーキット", "summary": "パステル絵本の世界で動物たちがカート勝負！アイテムとスリップストリームを駆使してライバルをごぼう抜きする3Dレース。", "rules": ["指を置いたまま左右に動かして（ドラッグ）カートを操縦し、自動で前進する自機で全3ラップの完走を目指します。", "コース上の「ふしぎな木の実」を拾うと、前方を攻撃するどんぐりや一気に加速するタンポポなどのお助けアイテムが自動発動します。", "ライバル車の真後ろを走り続けると風の抵抗が減る「ドラフト加速」が発生し、一気に追い抜くことができます。", "コース外の草むらに突っ込むと大きく減速します。3ラップ走り終えた時点で1位でゴールすればステージクリアです。"], "controls": {"スマホ": "画面に指を置いたまま左右に動かす（ドラッグ）と、カートが左右に曲がります。", "PC": "マウスをドラッグするか、キーボードの左右矢印キーでカートのハンドルを切ります。"}, "cfg": {"mode": "3d", "w": 360, "h": 640, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261202-161546-local-llm", "title": "どうぶつ森サーキット", "summary": "パステル絵本の世界で動物たちがカート勝負！アイテムとスリップストリームを駆使してライバルをごぼう抜きする3Dレース。", "rules": ["指を置いたまま左右に動かす（ドラッグ）と、カートの位置が指の動きに合わせて直接左右に移動します。", "コース上の「ふしぎな木の実」を拾うと、前方を攻撃するどんぐりや一気に加速するタンポポなどのお助けアイテムが自動発動します。", "ライバル車の真後ろを走り続けると風の抵抗が減る「ドラフト加速」が発生し、一気に追い抜くことができます。", "コース外の草むらに突っ込むと大きく減速します。3ラップ走り終えた時点で1位でゴールすればステージクリアです。"], "controls": {"スマホ": "画面に指を置いたまま左右に動かす（ドラッグ）と、カートが指の動きに合わせて左右に移動します。", "PC": "マウスをドラッグするか、キーボードの左右矢印キーでカートを左右に移動させます。"}, "cfg": {"mode": "3d", "w": 360, "h": 640, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script type="module">
 import * as THREE from "three";
 "use strict";
@@ -689,6 +689,7 @@ const Game = {
     this.won = false;
     this.lap = 1;
     this.totalLaps = 3;
+    this.lapLen = 200;
     this.stage = 1;
     this.stageMax = 3;
     this.invuln = 3;
@@ -792,6 +793,7 @@ const Game = {
     this.playerDist = 0;
     this.playerSpeed = 14;
     this.playerSteer = 0;
+    this.controlSteer = 0;
 
     this.itemBoxes = [];
     this.activeItems = [];
@@ -845,7 +847,6 @@ const Game = {
 
   buildCart(animal) {
     const g = new THREE.Group();
-    // wheels
     const wpos = [[-0.55, 0.35, 0.7], [0.55, 0.35, 0.7], [-0.55, 0.35, -0.7], [0.55, 0.35, -0.7]];
     for (const p of wpos) {
       const w = new THREE.Mesh(this.geo.wheel, this.mat.wheel);
@@ -853,41 +854,42 @@ const Game = {
       w.position.set(p[0], p[1], p[2]);
       g.add(w);
     }
-    // body (wooden cart)
+
     const body = new THREE.Mesh(this.geo.box, this.mat.wood);
     body.scale.set(1.1, 0.5, 1.6);
     body.position.y = 0.7;
     g.add(body);
-    // seat
+
     const seat = new THREE.Mesh(this.geo.box, this.mat.bearDark);
     seat.scale.set(0.8, 0.4, 0.8);
     seat.position.set(0, 1.0, 0.1);
     g.add(seat);
-    // animal body
+
     const bodyMat = this.mat[animal] || this.mat.bear;
     const ab = new THREE.Mesh(this.geo.sphere, bodyMat);
     ab.scale.set(0.8, 0.9, 0.8);
     ab.position.set(0, 1.3, 0.1);
     g.add(ab);
-    // head
+
     const head = new THREE.Mesh(this.geo.sphere, bodyMat);
     head.scale.set(0.6, 0.6, 0.6);
     head.position.set(0, 1.85, -0.3);
     g.add(head);
-    // ears
+
     const earL = new THREE.Mesh(this.geo.ear, bodyMat);
     earL.position.set(-0.28, 2.25, -0.3);
     const earR = new THREE.Mesh(this.geo.ear, bodyMat);
     earR.position.set(0.28, 2.25, -0.3);
     g.add(earL, earR);
-    // nose
+
     const nose = new THREE.Mesh(this.geo.nose, this.mat.bearDark);
     nose.position.set(0, 1.8, -0.72);
     g.add(nose);
-    // tail
+
     const tail = new THREE.Mesh(this.geo.tail, bodyMat);
     tail.position.set(0, 1.2, 0.9);
     g.add(tail);
+
     return g;
   },
 
@@ -897,32 +899,59 @@ const Game = {
   roadHalf() { return 3.2; },
 
   buildRoad() {
-    const seg = 2;
-    const count = 40;
+    const seg = 4;
+    const courseLength = this.lapLen * this.totalLaps + 120;
+    const count = Math.ceil((courseLength + 20) / seg);
+
     const roadGeo = new THREE.PlaneGeometry(this.roadHalf() * 2, seg);
-    const grassGeo = new THREE.PlaneGeometry(40, seg);
+
+    // 芝は1枚で全体を覆う。これで「道が途切れて見えない」状態を防ぐ。
+    const grassGeo = new THREE.PlaneGeometry(70, courseLength + 80);
+    const grass = new THREE.Mesh(grassGeo, this.mat.grass);
+    grass.rotation.x = -Math.PI / 2;
+    grass.position.set(0, -0.02, -courseLength / 2 + 10);
+    this.scene.add(grass);
+
+    // 芝の帯を少しだけ重ねて、単調さを減らす（メッシュ数は少ない）。
+    const stripeGeo = new THREE.PlaneGeometry(70, 18);
+    const stripeCount = Math.ceil(courseLength / 36);
+    for (let i = 0; i < stripeCount; i++) {
+      const stripe = new THREE.Mesh(stripeGeo, this.mat.grassDark);
+      stripe.rotation.x = -Math.PI / 2;
+      stripe.position.set(0, -0.01, 10 - i * 36 - 9);
+      this.scene.add(stripe);
+    }
+
     for (let i = 0; i < count; i++) {
-      const z = -i * seg;
+      const z = 10 - i * seg;
       const cx = this.roadCurve(z);
       const road = new THREE.Mesh(roadGeo, this.mat.road);
       road.rotation.x = -Math.PI / 2;
       road.position.set(cx, 0, z);
       this.scene.add(road);
-      const grass = new THREE.Mesh(grassGeo, i % 2 ? this.mat.grass : this.mat.grassDark);
-      grass.rotation.x = -Math.PI / 2;
-      grass.position.set(0, -0.02, z);
-      this.scene.add(grass);
     }
-    // finish line
+
+    // スタートライン
     const fin = new THREE.Mesh(this.geo.box, this.mat.finish);
     fin.scale.set(this.roadHalf() * 2, 0.1, 0.6);
     fin.position.set(this.roadCurve(0), 0.05, 0);
     this.scene.add(fin);
+
+    // ゴールライン（3ラップ目）
+    const goalZ = -this.lapLen * this.totalLaps;
+    const goal = new THREE.Mesh(this.geo.box, this.mat.finish2);
+    goal.scale.set(this.roadHalf() * 2, 0.1, 0.6);
+    goal.position.set(this.roadCurve(goalZ), 0.05, goalZ);
+    this.scene.add(goal);
   },
 
   buildScenery() {
     this.scenery = [];
-    for (let i = 0; i < 60; i++) {
+    const courseLength = this.lapLen * this.totalLaps + 120;
+
+    // 木はコース全体に配置する。
+    const treeCount = 110;
+    for (let i = 0; i < treeCount; i++) {
       const g = new THREE.Group();
       const trunk = new THREE.Mesh(this.geo.cylinder, this.mat.trunk);
       trunk.scale.set(0.6, 1.6, 0.6);
@@ -932,16 +961,18 @@ const Game = {
       leaf.scale.set(1.6, 2.2, 1.6);
       leaf.position.y = 2.2;
       g.add(trunk, leaf);
+
       const side = i % 2 ? 1 : -1;
-      const z = -i * 3 - 2;
+      const z = -i * (courseLength / treeCount) - 2;
       const cx = this.roadCurve(z);
       g.position.set(cx + side * (this.roadHalf() + 2.5 + Math.random() * 4), 0, z);
       g.scale.setScalar(0.8 + Math.random() * 0.6);
       this.scene.add(g);
       this.scenery.push({ g, z, baseX: g.position.x });
     }
-    // clouds
-    for (let i = 0; i < 8; i++) {
+
+    // クラウド
+    for (let i = 0; i < 10; i++) {
       const c = new THREE.Group();
       for (let j = 0; j < 3; j++) {
         const m = new THREE.Mesh(this.geo.sphere, this.mat.cloud);
@@ -949,16 +980,18 @@ const Game = {
         m.position.x = (j - 1) * 0.8;
         c.add(m);
       }
-      c.position.set(-15 + i * 4 + Math.random() * 2, 8 + Math.random() * 3, -10 - i * 6);
+      c.position.set(-18 + i * 4 + Math.random() * 2, 8 + Math.random() * 3, -8 - i * (courseLength / 10));
       this.scene.add(c);
       this.scenery.push({ g: c, z: c.position.z, baseX: c.position.x, cloud: true });
     }
-    // rocks
-    for (let i = 0; i < 20; i++) {
+
+    // 岩
+    const rockCount = 26;
+    for (let i = 0; i < rockCount; i++) {
       const r = new THREE.Mesh(this.geo.sphere, this.mat.rock);
       r.scale.set(0.5 + Math.random() * 0.5, 0.4, 0.5 + Math.random() * 0.5);
       const side = i % 2 ? 1 : -1;
-      const z = -i * 6 - 3;
+      const z = -i * (courseLength / rockCount) - 3;
       const cx = this.roadCurve(z);
       r.position.set(cx + side * (this.roadHalf() + 1.5 + Math.random() * 2), 0.2, z);
       this.scene.add(r);
@@ -977,7 +1010,7 @@ const Game = {
   },
 
   fireAcorn(from) {
-    const m = new THREE.Mesh(this.geo.acorn ? this.geo.sphere : this.geo.sphere, this.mat.acorn);
+    const m = new THREE.Mesh(this.geo.sphere, this.mat.acorn);
     m.scale.setScalar(0.4);
     m.position.set(from.x, 1.2, from.z - 1);
     this.scene.add(m);
@@ -998,44 +1031,72 @@ const Game = {
     this.invuln = Math.max(0, this.invuln - dt);
     this.boostTimer = Math.max(0, this.boostTimer - dt);
 
-    // stage progression by time
     const st = Math.min(this.stageMax, 1 + Math.floor(this.t / 60));
     if (st !== this.stage) { this.stage = st; }
     const stageMul = 1 + (this.stage - 1) * 0.12;
 
-    // input: drag + keys
-    let steer = 0;
-    const p = this.api.input.pointer;
+    // 入力: ドラッグ + キーボード / スティック
+    const input = this.api.input;
+    const p = input.pointer;
+
+    let keySteer = 0;
+    if (input.left) keySteer -= 1;
+    if (input.right) keySteer += 1;
+    if (input.stick) keySteer += input.stick.x;
+    keySteer = this.T.MathUtils.clamp(keySteer, -1, 1);
+
+    let dragSteer = 0;
+
+    // ドラッグ中は「相対移動」で直接 playerX を動かす。
+    // ここが鈍感だった主因。dx がピクセル系か正規化系かを粗く自動判定して感度を上げる。
     if (p.down) {
-      steer += p.dx * 0.06;
+      const dx = p.dx || 0;
+      if (dx !== 0) {
+        const abs = Math.abs(dx);
+        const isPixelLike = abs > 1.5;
+
+        // 直接移動量
+        const moveScale = isPixelLike ? 0.045 : 3.0;
+        const move = this.T.MathUtils.clamp(dx * moveScale, -0.5, 0.5);
+        this.playerX += move;
+
+        // 見た目用のハンドル角度
+        const steerScale = isPixelLike ? 0.18 : 3.0;
+        dragSteer = this.T.MathUtils.clamp(dx * steerScale, -1, 1);
+      }
     }
-    if (this.api.input.left) steer -= 1;
-    if (this.api.input.right) steer += 1;
-    if (this.api.input.stick) steer += this.api.input.stick.x;
-    this.playerSteer = this.T.MathUtils.clamp(this.playerSteer + (steer - this.playerSteer) * Math.min(1, dt * 8), -1, 1);
+
+    // キーボード / スティック用のは滑らかに
+    this.controlSteer += (keySteer - this.controlSteer) * Math.min(1, dt * 10);
+
+    // キーボード / スティックによる横移動
+    this.playerX += this.controlSteer * this.playerSpeed * 0.6 * dt;
+
+    // 見た目用のステア
+    const targetVisualSteer = this.T.MathUtils.clamp(this.controlSteer + dragSteer, -1, 1);
+    this.playerSteer += (targetVisualSteer - this.playerSteer) * Math.min(1, dt * 12);
 
     // speed
     const baseSpeed = 14 * stageMul;
     let target = baseSpeed;
     if (this.boostTimer > 0) target = baseSpeed * 1.7;
-    // off-road check
+
     const pcx = this.roadCurve(this.playerDist);
     const offRoad = Math.abs(this.playerX - pcx) > this.roadHalf();
     if (offRoad) target *= 0.5;
-    // slime
+
     for (const s of this.slimePads) {
       if (Math.abs(this.playerX - s.x) < 1 && Math.abs(this.playerDist - s.z) < 1) target *= 0.4;
     }
+
     this.playerSpeed += (target - this.playerSpeed) * Math.min(1, dt * 3);
 
     // move
     this.playerDist -= this.playerSpeed * dt;
-    this.playerX += this.playerSteer * this.playerSpeed * 0.5 * dt;
     this.playerX = this.T.MathUtils.clamp(this.playerX, -14, 14);
 
     // laps
-    const lapLen = 200;
-    const lapProgress = ((-this.playerDist) % lapLen + lapLen) % lapLen;
+    const lapLen = this.lapLen;
     const newLap = 1 + Math.floor((-this.playerDist) / lapLen);
     if (newLap > this.lap) {
       this.lap = newLap;
@@ -1060,13 +1121,13 @@ const Game = {
       r.mesh.position.set(rx, 0, r.dist);
       r.mesh.rotation.y = Math.cos(r.wobble) * 0.2;
 
-      // draft: player just behind rival
       const dz = r.dist - this.playerDist;
       if (dz > 0 && dz < 4 && Math.abs(this.playerX - rx) < 1.2) {
         this.draft = true;
         this.playerSpeed = Math.min(this.playerSpeed + dt * 12, baseSpeed * 1.6);
       }
     }
+
     if (this.draft) {
       this.draftFx.visible = true;
       this.draftFx.position.set(this.playerX, 1, this.playerDist - 1.5);
@@ -1075,7 +1136,6 @@ const Game = {
       this.draftFx.visible = false;
     }
 
-    // boost fx
     this.boostFx.visible = this.boostTimer > 0;
     if (this.boostTimer > 0) this.boostFx.position.set(this.playerX, 0.5, this.playerDist - 1);
 
@@ -1085,12 +1145,13 @@ const Game = {
       this.spawnItemBox();
       this.spawnItemTimer = 2 + Math.random() * 2;
     }
+
     for (let i = this.itemBoxes.length - 1; i >= 0; i--) {
       const b = this.itemBoxes[i];
       b.spin += dt * 2;
       b.m.rotation.y = b.spin;
       b.m.position.y = 0.8 + Math.sin(this.t * 3 + i) * 0.15;
-      // pickup
+
       if (Math.abs(this.playerX - b.x) < 1.2 && Math.abs(this.playerDist - b.z) < 1.2) {
         this.scene.remove(b.m);
         this.itemBoxes.splice(i, 1);
@@ -1104,18 +1165,19 @@ const Game = {
       a.z -= a.speed * dt;
       a.m.position.set(a.x, 1.2, a.z);
       a.life -= dt;
-      // hit rival
+
       for (const r of this.rivals) {
         if (Math.abs(a.x - r.mesh.position.x) < 1.2 && Math.abs(a.z - r.dist) < 1.5 && r.hitTimer <= 0) {
           r.hitTimer = 1.5;
           r.spin = 1;
         }
       }
-      // hit player
+
       if (this.invuln <= 0 && Math.abs(a.x - this.playerX) < 1.2 && Math.abs(a.z - this.playerDist) < 1.5) {
         this.invuln = 1.5;
         this.playerSpeed *= 0.5;
       }
+
       if (a.life <= 0 || a.z < this.playerDist - 40) {
         this.scene.remove(a.m);
         this.activeItems.splice(i, 1);
@@ -1126,7 +1188,10 @@ const Game = {
     for (let i = this.slimePads.length - 1; i >= 0; i--) {
       const s = this.slimePads[i];
       s.life -= dt;
-      if (s.life <= 0) { this.scene.remove(s.m); this.slimePads.splice(i, 1); }
+      if (s.life <= 0) {
+        this.scene.remove(s.m);
+        this.slimePads.splice(i, 1);
+      }
     }
 
     // rivals throw acorns at player occasionally (later stages)
@@ -1158,13 +1223,10 @@ const Game = {
   pickupItem() {
     const roll = Math.random();
     if (roll < 0.4) {
-      // acorn rocket
       this.fireAcorn(this.player.position);
     } else if (roll < 0.75) {
-      // dandelion boost
       this.boostTimer = 3;
     } else {
-      // honey slime behind
       this.placeSlime(this.player.position);
     }
   },
