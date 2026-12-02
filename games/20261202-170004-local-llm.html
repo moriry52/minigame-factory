@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261202-170004-local-llm", "title": "圧縮工場：赤い芯", "summary": "狭まり続ける機械工場で、赤い安全コアを操り、空間の『狭さ』そのものを武器にして出口の圧縮ゲートを突破せよ。", "rules": ["上下左右に迫る鋼鉄の壁をスワイプで回避し、中央の赤いコアを保護する", "壁に触れるとコアが消耗し、全滅すると即失敗", "画面に現れる『油圧シリンダー（敵）』をスワイプで撃退する", "【重要】壁が一定距離まで近づくと、その壁を『押し返す』ための反動が発生する。この反動を敵に当てると、敵を破壊し、さらに壁をわずかに押し退けることができる", "約56秒後、奥（上方向）に現れる『解放ゲート』に到達してステージクリア"], "controls": {"スマホ": "画面を上下左右にさっと払う（スワイプ）で移動、タップで攻撃", "PC": "矢印キーで移動、クリックで攻撃"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "タップ/スワイプ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261202-170004-local-llm", "title": "圧縮工場：赤い芯", "summary": "狭まり続ける機械工場で、赤い安全コアを操り、空間の『狭さ』そのものを武器にして出口の圧縮ゲートを突破せよ。", "rules": ["上下左右から迫る壁を回避し、射撃や高速スワイプの体当たりで敵（油圧シリンダー）を撃破する", "壁の近くにとどまると反動ゲージが溜まり、満タンになると衝撃波で壁を大きく押し戻して周囲の敵を一掃できる", "壁や敵との衝突でコアの耐久度（HP）が尽きると失敗。約56秒後に上部に出現する解放ゲートに到達するとクリア"], "controls": {"スマホ": "画面を上下左右にさっと払う（スワイプ）でダッシュ移動、タップした場所に向けて射撃", "PC": "矢印キーで移動、クリックした場所に向けて射撃"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "タップ/スワイプ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -682,21 +682,33 @@ const Game = {
     this.W = Number.isFinite(api.W) ? api.W : 480;
     this.H = Number.isFinite(api.H) ? api.H : 480;
     this.R = 12;
-    this.ZONE = 24;
+    this.ZONE = 38;
     this.GATE_T = 56;
 
-    // 速度調整用。スワイプの勢い・最大速度・減衰をここで変えやすいようにする。
+    // スワイプ・キー操作の快適な移動パラメータ
     this.MOVE = {
-      swipeImpulse: 180,
-      maxSpeed: 300,
-      accel: 820,
-      dampKey: 1.5,
-      dampFree: 4.5,
-      perpendicular: 0.55
+      swipeImpulse: 360,
+      maxSpeed: 380,
+      accel: 700,
+      dampKey: 4.0,
+      dampFree: 5.5,
+      perpendicular: 0.2
     };
 
-    this.P = { x: this.W / 2, y: this.H / 2, vx: 0, vy: 0, hp: 5, maxHp: 5, inv: 3.2, cd: 0, face: -Math.PI / 2, pulse: 0 };
-    this.walls = { L: 56, T: 56, R: 56, B: 56 };
+    this.P = {
+      x: this.W / 2,
+      y: this.H / 2,
+      vx: 0,
+      vy: 0,
+      hp: 5,
+      maxHp: 5,
+      inv: 3.0,
+      cd: 0,
+      face: -Math.PI / 2,
+      pulse: 0
+    };
+
+    this.walls = { L: 50, T: 50, R: 50, B: 50 };
     this.gauge = 0;
     this.zoneWall = null;
     this.zoneDist = 999;
@@ -706,82 +718,133 @@ const Game = {
     this.parts = [];
     this.gate = null;
     this.gateWarn = false;
-    this.spawnT = 0.45;
+    this.spawnT = 1.0;
     this.shake = 0;
     this.over = false;
     this.cleared = false;
     this.endT = 0;
+
     this.motes = [];
-    for (let i = 0; i < 14; i++) this.motes.push({ x: U.rand(0, this.W), y: U.rand(0, this.H), v: U.rand(6, 18), ph: U.rand(0, 6.28), s: U.rand(1, 2.2) });
+    for (let i = 0; i < 16; i++) {
+      this.motes.push({
+        x: U.rand(0, this.W),
+        y: U.rand(0, this.H),
+        v: U.rand(8, 22),
+        ph: U.rand(0, 6.28),
+        s: U.rand(1.2, 2.5)
+      });
+    }
     this.api.setScore(0);
   },
+
   burst(x, y, c, n, spd, life, r) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    if (this.parts.length > 300) return;
+    if (this.parts.length > 250) return;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = Math.random() * spd;
-      this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life, max: life, r: r * (0.6 + Math.random() * 0.7), c });
-      if (this.parts.length > 340) break;
+      this.parts.push({
+        x, y,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        life,
+        max: life,
+        r: r * (0.6 + Math.random() * 0.7),
+        c
+      });
+      if (this.parts.length > 280) break;
     }
   },
+
   ring(x, y, c, n, spd, life, r) {
-    if (this.parts.length > 300) return;
+    if (this.parts.length > 250) return;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
-      this.parts.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life, max: life, r, c });
+      this.parts.push({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        life,
+        max: life,
+        r,
+        c
+      });
     }
   },
-  shoot() {
+
+  shoot(tx, ty) {
     const P = this.P;
     if (P.cd > 0 || this.over || this.cleared) return;
-    P.cd = 0.16;
+    P.cd = 0.15;
+    if (Number.isFinite(tx) && Number.isFinite(ty)) {
+      P.face = Math.atan2(ty - P.y, tx - P.x);
+    }
     const a = P.face;
-    this.bullets.push({ x: P.x + Math.cos(a) * 16, y: P.y + Math.sin(a) * 16, vx: Math.cos(a) * 440, vy: Math.sin(a) * 440, r: 4, life: 0.5 });
-    if (this.bullets.length > 40) this.bullets.shift();
+    this.bullets.push({
+      x: P.x + Math.cos(a) * 16,
+      y: P.y + Math.sin(a) * 16,
+      vx: Math.cos(a) * 460,
+      vy: Math.sin(a) * 460,
+      r: 4.5,
+      life: 0.6
+    });
+    if (this.bullets.length > 30) this.bullets.shift();
     this.api.sound.play('shot');
   },
+
   fireShock() {
     const P = this.P;
-    this.shocks.push({ x: P.x, y: P.y, r: 8, max: 132, t: 0, dur: 0.38 });
+    this.shocks.push({ x: P.x, y: P.y, r: 12, max: 140, t: 0, dur: 0.35 });
     const w = this.zoneWall || 'L';
-    this.walls[w] = Math.max(36, this.walls[w] - 30);
-    P.vx -= Math.cos(P.face) * 190;
-    P.vy -= Math.sin(P.face) * 190;
+    // 壁をしっかり押し戻す
+    this.walls[w] = Math.max(36, this.walls[w] - 38);
+    // 全方向の壁も少し押し広げる
+    for (const k in this.walls) {
+      if (k !== w) this.walls[k] = Math.max(36, this.walls[k] - 12);
+    }
+    P.vx -= Math.cos(P.face) * 150;
+    P.vy -= Math.sin(P.face) * 150;
     this.shake = 9;
     this.gauge = 0;
-    this.api.addScore(5);
-    this.ring(P.x, P.y, '#FF0000', 16, 240, 0.3, 2.5);
+    this.api.addScore(15);
+    this.ring(P.x, P.y, '#FF2222', 18, 220, 0.35, 3);
     this.api.sound.play('explode');
-    this.api.sound.tone(150, 0.3, 'square', 0.25, 55);
+    this.api.sound.tone(160, 0.25, 'square', 0.25, 60);
   },
+
   damagePlayer() {
     const P = this.P, api = this.api;
     if (P.inv > 0 || this.over || this.cleared) return;
     P.hp--;
-    P.inv = 1.4;
-    this.shake = 7;
+    P.inv = 1.3;
+    this.shake = 8;
     api.sound.play('hurt');
     this.burst(P.x, P.y, '#FF0000', 14, 150, 0.5, 3);
     if (P.hp <= 0) {
       P.hp = 0;
       this.over = true;
       this.endT = 0.9;
-      this.burst(P.x, P.y, '#FF0000', 26, 220, 0.8, 4);
-      this.ring(P.x, P.y, '#000000', 18, 180, 0.6, 3);
+      this.burst(P.x, P.y, '#FF0000', 28, 220, 0.8, 4);
+      this.ring(P.x, P.y, '#111111', 18, 180, 0.6, 3);
       api.sound.play('over');
     }
   },
+
   killEnemy(i, byShock) {
     const e = this.enemies[i];
     if (!e) return;
     this.enemies.splice(i, 1);
-    this.api.addScore(10);
-    this.burst(e.x, e.y, '#000000', 12, 140, 0.5, 3);
-    this.burst(e.x, e.y, '#FF0000', 6, 100, 0.4, 2.5);
+    this.api.addScore(byShock ? 20 : 10);
+    this.burst(e.x, e.y, '#222222', 12, 140, 0.5, 3);
+    this.burst(e.x, e.y, '#FF2222', 8, 110, 0.4, 2.5);
     this.api.sound.play(byShock ? 'explode' : 'hit');
-    this.api.sound.tone(byShock ? 200 : 320, 0.12, 'sine', 0.18, 90);
+    this.api.sound.tone(byShock ? 220 : 340, 0.12, 'sine', 0.18, 100);
+    // 敵を撃破すると壁がわずかに押し戻される
+    for (const k in this.walls) {
+      this.walls[k] = Math.max(36, this.walls[k] - 3);
+    }
   },
+
   spawnEnemy() {
     const U = this.api.util;
     const t = this.api.time;
@@ -789,27 +852,49 @@ const Game = {
     const side = U.choice(['L', 'T', 'R', 'B']);
     let x, y;
     const m = 30;
-    if (side === 'L') { x = w.L + 16; y = U.rand(w.T + m, Math.max(w.T + m + 1, w.B - m)); }
-    else if (side === 'R') { x = this.W - w.R - 16; y = U.rand(w.T + m, Math.max(w.T + m + 1, w.B - m)); }
-    else if (side === 'T') { y = w.T + 16; x = U.rand(w.L + m, Math.max(w.L + m + 1, this.W - w.R - m)); }
-    else { y = this.H - w.B - 16; x = U.rand(w.L + m, Math.max(w.L + m + 1, this.W - w.R - m)); }
-    const hp = t > 28 && Math.random() < 0.5 ? 2 : 1;
-    this.enemies.push({ x, y, r: hp === 2 ? 16 : 13, hp, rot: U.rand(0, 6.28), rs: (Math.random() < 0.5 ? -1 : 1) * U.rand(1.5, 3), ph: U.rand(0, 6.28), t: 0, flash: 0 });
-    if (this.enemies.length > 9) this.enemies.shift();
+    if (side === 'L') {
+      x = w.L + 18;
+      y = U.rand(w.T + m, Math.max(w.T + m + 1, this.H - w.B - m));
+    } else if (side === 'R') {
+      x = this.W - w.R - 18;
+      y = U.rand(w.T + m, Math.max(w.T + m + 1, this.H - w.B - m));
+    } else if (side === 'T') {
+      y = w.T + 18;
+      x = U.rand(w.L + m, Math.max(w.L + m + 1, this.W - w.R - m));
+    } else {
+      y = this.H - w.B - 18;
+      x = U.rand(w.L + m, Math.max(w.L + m + 1, this.W - w.R - m));
+    }
+    const hp = t > 28 && Math.random() < 0.4 ? 2 : 1;
+    this.enemies.push({
+      x, y,
+      r: hp === 2 ? 15 : 12,
+      hp,
+      rot: U.rand(0, 6.28),
+      rs: (Math.random() < 0.5 ? -1 : 1) * U.rand(1.5, 3),
+      ph: U.rand(0, 6.28),
+      t: 0,
+      flash: 0
+    });
+    if (this.enemies.length > 8) this.enemies.shift();
   },
+
   update(dt) {
     const api = this.api, U = api.util, P = this.P, w = this.walls;
     const t = Number.isFinite(api.time) ? api.time : 0;
     const M = this.MOVE;
+
     if (P.inv > 0) P.inv -= dt;
     if (P.cd > 0) P.cd -= dt;
     P.pulse += dt;
-    this.shake = Math.max(0, this.shake - dt * 26);
+    this.shake = Math.max(0, this.shake - dt * 25);
+
     for (const mo of this.motes) {
       mo.y -= mo.v * dt;
       mo.x += Math.sin(t * 0.8 + mo.ph) * 8 * dt;
       if (mo.y < -4) { mo.y = this.H + 4; mo.x = U.rand(0, this.W); }
     }
+
     if (this.over) {
       this.endT -= dt;
       if (this.endT <= 0) api.gameOver();
@@ -820,8 +905,34 @@ const Game = {
       if (this.endT <= 0) api.clear();
       return;
     }
+
     const inp = api.input;
     let ax = 0, ay = 0, key = false;
+
+    // スワイプによる素早いダッシュ移動
+    if (inp.swipe === 'left' || inp.leftPressed) {
+      P.vx = -M.swipeImpulse;
+      P.vy *= M.perpendicular;
+      P.face = Math.PI;
+      api.sound.tone(280, 0.05, 'sine', 0.12, 450);
+    } else if (inp.swipe === 'right' || inp.rightPressed) {
+      P.vx = M.swipeImpulse;
+      P.vy *= M.perpendicular;
+      P.face = 0;
+      api.sound.tone(280, 0.05, 'sine', 0.12, 450);
+    } else if (inp.swipe === 'up' || inp.upPressed) {
+      P.vy = -M.swipeImpulse;
+      P.vx *= M.perpendicular;
+      P.face = -Math.PI / 2;
+      api.sound.tone(280, 0.05, 'sine', 0.12, 450);
+    } else if (inp.swipe === 'down' || inp.downPressed) {
+      P.vy = M.swipeImpulse;
+      P.vx *= M.perpendicular;
+      P.face = Math.PI / 2;
+      api.sound.tone(280, 0.05, 'sine', 0.12, 450);
+    }
+
+    // 押しっぱなしキー（WASD/矢印）補助
     if (inp.left) { ax -= 1; key = true; }
     if (inp.right) { ax += 1; key = true; }
     if (inp.up) { ay -= 1; key = true; }
@@ -831,67 +942,82 @@ const Game = {
       ax /= l; ay /= l;
       P.face = Math.atan2(ay, ax);
     }
-    if (inp.swipe === 'left' || inp.leftPressed) {
-      P.vx -= M.swipeImpulse;
-      P.vy *= M.perpendicular;
-      P.face = Math.PI;
-      api.sound.tone(300, 0.05, 'sine', 0.1, 500);
-    } else if (inp.swipe === 'right' || inp.rightPressed) {
-      P.vx += M.swipeImpulse;
-      P.vy *= M.perpendicular;
-      P.face = 0;
-      api.sound.tone(300, 0.05, 'sine', 0.1, 500);
-    } else if (inp.swipe === 'up' || inp.upPressed) {
-      P.vy -= M.swipeImpulse;
-      P.vx *= M.perpendicular;
-      P.face = -Math.PI / 2;
-      api.sound.tone(300, 0.05, 'sine', 0.1, 500);
-    } else if (inp.swipe === 'down' || inp.downPressed) {
-      P.vy += M.swipeImpulse;
-      P.vx *= M.perpendicular;
-      P.face = Math.PI / 2;
-      api.sound.tone(300, 0.05, 'sine', 0.1, 500);
+
+    // タップ / クリック / ボタン攻撃
+    if (inp.tap) {
+      this.shoot(inp.pointer.x, inp.pointer.y);
+    } else if (inp.aPressed || inp.bPressed) {
+      this.shoot();
     }
-    if (inp.tap || inp.aPressed || inp.bPressed) this.shoot();
+
+    // 移動と減衰の計算（負の指数で正しく減衰させる）
     P.vx += ax * M.accel * dt;
     P.vy += ay * M.accel * dt;
-    const damp = Math.exp((key ? M.dampKey : M.dampFree) * dt);
+    const damp = Math.exp(-(key ? M.dampKey : M.dampFree) * dt);
     P.vx *= damp;
     P.vy *= damp;
+
     const sp = Math.hypot(P.vx, P.vy);
     if (sp > M.maxSpeed) {
-      P.vx *= M.maxSpeed / sp;
-      P.vy *= M.maxSpeed / sp;
+      P.vx = (P.vx / sp) * M.maxSpeed;
+      P.vy = (P.vy / sp) * M.maxSpeed;
     }
+
     P.x += P.vx * dt;
     P.y += P.vy * dt;
-    const dL = P.x - this.R - w.L, dT = P.y - this.R - w.T, dR = (this.W - w.R) - (P.x + this.R), dB = (this.H - w.B) - (P.y + this.R);
+
+    // 壁との接近判定
+    const dL = P.x - this.R - w.L;
+    const dT = P.y - this.R - w.T;
+    const dR = (this.W - w.R) - (P.x + this.R);
+    const dB = (this.H - w.B) - (P.y + this.R);
     const dd = { L: dL, T: dT, R: dR, B: dB };
+
     let zw = null, zd = 1e9;
-    for (const k in dd) if (dd[k] < zd) { zd = dd[k]; zw = k; }
+    for (const k in dd) {
+      if (dd[k] < zd) { zd = dd[k]; zw = k; }
+    }
     this.zoneWall = zd < this.ZONE ? zw : null;
     this.zoneDist = zd;
-    let speed = 11 * (1 + 0.5 * Math.min(1, t / 60));
-    let cap = 168;
-    if (this.gate) { speed *= 2; cap = 200; }
+
+    // 最初の3秒は壁の迫る速度をゼロにして安全を確保
+    let speed = t > 3.0 ? 8.5 * (1 + 0.5 * Math.min(1, t / 60)) : 0;
+    let cap = 165;
+    if (this.gate) { speed *= 1.8; cap = 195; }
+
     for (const k in w) {
-      if (k !== this.zoneWall) w[k] = Math.min(cap, w[k] + speed * dt);
+      if (k !== this.zoneWall) {
+        w[k] = Math.min(cap, w[k] + speed * dt);
+      }
     }
-    const minX = w.L + this.R, maxX = this.W - w.R - this.R, minY = w.T + this.R, maxY = this.H - w.B - this.R;
-    if (P.x < minX) { P.x = minX; P.vx = Math.abs(P.vx) * 0.4 + 40; this.damagePlayer(); }
-    else if (P.x > maxX) { P.x = maxX; P.vx = -Math.abs(P.vx) * 0.4 - 40; this.damagePlayer(); }
-    if (P.y < minY) { P.y = minY; P.vy = Math.abs(P.vy) * 0.4 + 40; this.damagePlayer(); }
-    else if (P.y > maxY) { P.y = maxY; P.vy = -Math.abs(P.vy) * 0.4 - 40; this.damagePlayer(); }
-    if (this.zoneWall) this.gauge += (1 - zd / this.ZONE) * 1.15 * dt;
-    else this.gauge -= 0.35 * dt;
+
+    // 壁との衝突・ダメージ
+    const minX = w.L + this.R, maxX = this.W - w.R - this.R;
+    const minY = w.T + this.R, maxY = this.H - w.B - this.R;
+
+    if (P.x < minX) { P.x = minX; P.vx = Math.abs(P.vx) * 0.4 + 50; this.damagePlayer(); }
+    else if (P.x > maxX) { P.x = maxX; P.vx = -Math.abs(P.vx) * 0.4 - 50; this.damagePlayer(); }
+    if (P.y < minY) { P.y = minY; P.vy = Math.abs(P.vy) * 0.4 + 50; this.damagePlayer(); }
+    else if (P.y > maxY) { P.y = maxY; P.vy = -Math.abs(P.vy) * 0.4 - 50; this.damagePlayer(); }
+
+    // 反動チャージ（壁に近寄ると蓄積）
+    if (this.zoneWall && zd < this.ZONE) {
+      this.gauge += (1 - zd / this.ZONE) * 1.8 * dt;
+    } else {
+      this.gauge -= 0.5 * dt;
+    }
     this.gauge = U.clamp(this.gauge, 0, 1);
     if (this.gauge >= 1) this.fireShock();
+
+    // ショックウェーブ（反動パルス）更新
     for (let i = this.shocks.length - 1; i >= 0; i--) {
       const s = this.shocks[i];
       s.t += dt;
-      s.r = U.lerp(8, s.max, Math.min(1, s.t / s.dur));
+      s.r = U.lerp(12, s.max, Math.min(1, s.t / s.dur));
       if (s.t > s.dur + 0.05) this.shocks.splice(i, 1);
     }
+
+    // 弾丸更新
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const b = this.bullets[i];
       b.x += b.vx * dt;
@@ -904,8 +1030,8 @@ const Game = {
           if (U.dist(b.x, b.y, e.x, e.y) < e.r + b.r) {
             e.hp--;
             e.flash = 0.12;
-            this.burst(b.x, b.y, '#000000', 5, 90, 0.3, 2);
-            api.sound.tone(500, 0.05, 'sine', 0.12, 300);
+            this.burst(b.x, b.y, '#000000', 5, 80, 0.3, 2);
+            api.sound.tone(520, 0.04, 'sine', 0.12, 320);
             if (e.hp <= 0) this.killEnemy(j, false);
             dead = true;
             break;
@@ -914,130 +1040,169 @@ const Game = {
       }
       if (dead) this.bullets.splice(i, 1);
     }
+
+    // ショックウェーブによる敵撃退
     for (let i = this.shocks.length - 1; i >= 0; i--) {
       const s = this.shocks[i];
       for (let j = this.enemies.length - 1; j >= 0; j--) {
         const e = this.enemies[j];
-        if (U.dist(s.x, s.y, e.x, e.y) < s.r + e.r) this.killEnemy(j, true);
+        if (U.dist(s.x, s.y, e.x, e.y) < s.r + e.r) {
+          this.killEnemy(j, true);
+        }
       }
     }
+
+    // 敵のスポーン（開始3秒以降）
     if (t > 3.0) {
       this.spawnT -= dt;
-      if (this.spawnT <= 0 && this.enemies.length < 9) {
+      if (this.spawnT <= 0 && this.enemies.length < 7) {
         this.spawnEnemy();
-        this.spawnT = U.lerp(2.3, 0.8, Math.min(1, t / 60)) * U.rand(0.85, 1.2);
+        this.spawnT = U.lerp(2.6, 1.1, Math.min(1, t / 56)) * U.rand(0.9, 1.2);
       }
     }
+
+    // 敵の移動・スワイプ体当たり撃破判定
     const spdNow = Math.hypot(P.vx, P.vy);
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       e.t += dt;
       e.rot += e.rs * dt;
       if (e.flash > 0) e.flash -= dt;
-      const a = Math.atan2(P.y - e.y, P.x - e.x) + Math.sin(e.t * 3 + e.ph) * 0.35;
-      const es = Math.min(88, 40 + t * 0.55);
+
+      const a = Math.atan2(P.y - e.y, P.x - e.x) + Math.sin(e.t * 3 + e.ph) * 0.3;
+      const es = Math.min(80, 36 + t * 0.5);
       e.x += Math.cos(a) * es * dt;
       e.y += Math.sin(a) * es * dt;
       e.x = U.clamp(e.x, w.L + e.r * 0.5, this.W - w.R - e.r * 0.5);
       e.y = U.clamp(e.y, w.T + e.r * 0.5, this.H - w.B - e.r * 0.5);
+
       if (U.dist(e.x, e.y, P.x, P.y) < e.r + this.R) {
-        if (spdNow > 250) {
+        // スワイプ等の高速突進（スピード140以上）ならスワイプで敵を粉砕！
+        if (spdNow > 140) {
           e.hp--;
           e.flash = 0.12;
-          P.vx *= 0.55;
-          P.vy *= 0.55;
-          this.burst(e.x, e.y, '#000000', 8, 120, 0.35, 2.5);
+          P.vx *= 0.6;
+          P.vy *= 0.6;
+          this.burst(e.x, e.y, '#111111', 8, 120, 0.35, 2.5);
           api.sound.play('hit');
-          if (e.hp <= 0) { this.killEnemy(i, false); continue; }
+          if (e.hp <= 0) {
+            this.killEnemy(i, false);
+            continue;
+          }
         } else {
           this.damagePlayer();
           this.killEnemy(i, false);
         }
       }
     }
+
+    // パーティクル更新
     for (let i = this.parts.length - 1; i >= 0; i--) {
       const p = this.parts[i];
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vx *= Math.exp(-2 * dt);
-      p.vy *= Math.exp(-2 * dt);
+      p.vx *= Math.exp(-2.5 * dt);
+      p.vy *= Math.exp(-2.5 * dt);
       p.life -= dt;
       if (p.life <= 0) this.parts.splice(i, 1);
     }
+
+    // 解放ゲートの告知と出現
     if (!this.gateWarn && t >= this.GATE_T - 6) {
       this.gateWarn = true;
       api.sound.play('select');
     }
     if (!this.gate && t >= this.GATE_T) {
-      this.gate = { w: 78, h: 26, born: t };
+      this.gate = { w: 84, h: 28, born: t };
       api.sound.play('powerup');
-      api.sound.tone(660, 0.2, 'triangle', 0.2, 990);
+      api.sound.tone(660, 0.25, 'triangle', 0.2, 990);
     }
+
+    // ゲート到達クリア判定
     if (this.gate) {
       const g = this.gate;
       g.x = this.W / 2 - g.w / 2;
-      g.y = w.T - 10;
+      g.y = w.T - 8;
       const cx = U.clamp(P.x, g.x, g.x + g.w);
       const cy = U.clamp(P.y, g.y, g.y + g.h);
-      if (U.dist(P.x, P.y, cx, cy) < this.R) {
+      if (U.dist(P.x, P.y, cx, cy) < this.R + 4) {
         this.cleared = true;
         this.endT = 1.0;
-        this.burst(P.x, P.y, '#FF0000', 26, 220, 0.8, 4);
-        this.ring(P.x, P.y, '#000000', 18, 200, 0.6, 3);
-        api.addScore(50);
+        this.burst(P.x, P.y, '#FF0000', 30, 240, 0.8, 4);
+        this.ring(P.x, P.y, '#111111', 20, 200, 0.6, 3);
+        api.addScore(60);
         api.sound.play('clear');
       }
     }
   },
+
   draw(ctx) {
     const api = this.api, U = api.util, P = this.P, w = this.walls;
     const t = Number.isFinite(api.time) ? api.time : 0;
     const W = this.W, H = this.H;
+
     ctx.save();
     ctx.globalAlpha = 1;
-    if (this.shake > 0) ctx.translate(U.rand(-this.shake, this.shake) * 0.5, U.rand(-this.shake, this.shake) * 0.5);
-    ctx.fillStyle = '#FFFFFF';
+
+    if (this.shake > 0) {
+      ctx.translate(U.rand(-this.shake, this.shake) * 0.5, U.rand(-this.shake, this.shake) * 0.5);
+    }
+
+    // 工場フロア背景
+    ctx.fillStyle = '#F5F5F7';
     ctx.fillRect(-12, -12, W + 24, H + 24);
-    ctx.strokeStyle = '#ECECEC';
+
+    // グリッド線
+    ctx.strokeStyle = '#E2E2E6';
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = 24; x < W; x += 24) { ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); }
     for (let y = 24; y < H; y += 24) { ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); }
     ctx.stroke();
-    ctx.fillStyle = 'rgba(0,0,0,0.07)';
+
+    // 浮遊粒子
+    ctx.fillStyle = 'rgba(0,0,0,0.06)';
     for (const mo of this.motes) ctx.fillRect(mo.x, mo.y, mo.s, mo.s);
+
+    // 背景の機械ギア装飾
     ctx.save();
-    ctx.strokeStyle = 'rgba(0,0,0,0.05)';
+    ctx.strokeStyle = 'rgba(0,0,0,0.04)';
     ctx.lineWidth = 2;
     for (let i = 0; i < 4; i++) {
-      const gx = 60 + (i % 2) * 360, gy = 60 + Math.floor(i / 2) * 360;
+      const gx = 70 + (i % 2) * 340, gy = 70 + Math.floor(i / 2) * 340;
       ctx.beginPath();
-      ctx.arc(gx, gy, 46, 0, 6.29);
+      ctx.arc(gx, gy, 44, 0, 6.29);
       ctx.stroke();
       ctx.beginPath();
       for (let k = 0; k < 8; k++) {
         const a = (k / 8) * Math.PI * 2 + t * 0.1;
-        ctx.moveTo(gx + Math.cos(a) * 30, gy + Math.sin(a) * 30);
-        ctx.lineTo(gx + Math.cos(a) * 46, gy + Math.sin(a) * 46);
+        ctx.moveTo(gx + Math.cos(a) * 28, gy + Math.sin(a) * 28);
+        ctx.lineTo(gx + Math.cos(a) * 44, gy + Math.sin(a) * 44);
       }
       ctx.stroke();
     }
     ctx.restore();
+
+    // 壁の描画
     const zones = this.zoneWall ? { [this.zoneWall]: true } : {};
-    const pulse = 0.5 + 0.5 * Math.sin(t * 6);
+    const pulse = 0.5 + 0.5 * Math.sin(t * 8);
+
     const drawWall = (x, y, ww, hh, horiz, side) => {
-      ctx.fillStyle = '#000000';
+      ctx.fillStyle = '#18181A';
       ctx.fillRect(x, y, ww, hh);
-      const bx = horiz ? x + 6 : x + ww - 12;
+
+      // ハザードストライプ
+      const bx = horiz ? x + 6 : x + ww - 10;
       const by = horiz ? y : y + 6;
-      const bw = horiz ? ww - 12 : 6;
-      const bh = horiz ? 6 : hh - 12;
+      const bw = horiz ? ww - 12 : 5;
+      const bh = horiz ? 5 : hh - 12;
+
       if (bw > 0 && bh > 0) {
         ctx.save();
         ctx.beginPath();
         ctx.rect(bx, by, bw, bh);
         ctx.clip();
-        ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
         ctx.lineWidth = 2;
         ctx.beginPath();
         for (let d = -hh; d < ww + hh; d += 8) {
@@ -1047,9 +1212,11 @@ const Game = {
         ctx.stroke();
         ctx.restore();
       }
+
+      // 近接警告ライン
       if (zones[side]) {
-        ctx.strokeStyle = 'rgba(255,0,0,' + (0.4 + 0.6 * pulse).toFixed(2) + ')';
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(255,30,30,' + (0.5 + 0.5 * pulse).toFixed(2) + ')';
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
         if (side === 'T') { ctx.moveTo(0, y + hh - 1.5); ctx.lineTo(W, y + hh - 1.5); }
         else if (side === 'B') { ctx.moveTo(0, y + 1.5); ctx.lineTo(W, y + 1.5); }
@@ -1058,41 +1225,43 @@ const Game = {
         ctx.stroke();
       }
     };
-    let topWall;
+
     if (this.gate) {
       const g = this.gate;
-      topWall = { x: 0, y: 0, ww: W, hh: w.T };
-      ctx.fillStyle = '#000000';
+      ctx.fillStyle = '#18181A';
       ctx.fillRect(0, 0, g.x, w.T);
       ctx.fillRect(g.x + g.w, 0, W - (g.x + g.w), w.T);
-      ctx.fillStyle = '#FF0000';
+      ctx.fillStyle = '#FF2222';
       ctx.fillRect(g.x - 4, 0, 4, w.T);
       ctx.fillRect(g.x + g.w, 0, 4, w.T);
     } else {
-      topWall = { x: 0, y: 0, ww: W, hh: w.T };
+      drawWall(0, 0, W, w.T, true, 'T');
     }
-    drawWall(topWall.x, topWall.y, topWall.ww, topWall.hh, true, 'T');
+
     drawWall(0, H - w.B, W, w.B, true, 'B');
     drawWall(0, 0, w.L, H, false, 'L');
     drawWall(W - w.R, 0, w.R, H, false, 'R');
+
+    // 解放ゲート
     if (this.gate) {
       const g = this.gate;
-      const blink = 0.6 + 0.4 * Math.sin(t * 8);
-      ctx.fillStyle = '#000000';
+      const blink = 0.6 + 0.4 * Math.sin(t * 9);
+      ctx.fillStyle = '#111111';
       ctx.fillRect(g.x, g.y, g.w, g.h);
-      ctx.strokeStyle = 'rgba(255,255,255,' + blink.toFixed(2) + ')';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(g.x + 3, g.y + 3, g.w - 6, g.h - 6);
+      ctx.strokeStyle = 'rgba(255,40,40,' + blink.toFixed(2) + ')';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(g.x + 2, g.y + 2, g.w - 4, g.h - 4);
       ctx.fillStyle = '#FFFFFF';
       ctx.font = 'bold 11px monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('EXIT', g.x + g.w / 2, g.y + g.h / 2 + 1);
-      const ay = w.T + 14 + Math.sin(t * 5) * 3;
-      ctx.fillStyle = 'rgba(0,0,0,0.8)';
+      ctx.fillText('ESCAPE', g.x + g.w / 2, g.y + g.h / 2 + 1);
+
+      const ay = w.T + 14 + Math.sin(t * 6) * 3;
+      ctx.fillStyle = '#FF2222';
       ctx.beginPath();
-      ctx.moveTo(W / 2 - 7, ay - 6);
-      ctx.lineTo(W / 2 + 7, ay - 6);
+      ctx.moveTo(W / 2 - 8, ay - 6);
+      ctx.lineTo(W / 2 + 8, ay - 6);
       ctx.lineTo(W / 2, ay + 4);
       ctx.closePath();
       ctx.fill();
@@ -1100,41 +1269,47 @@ const Game = {
       const a = 0.5 + 0.5 * Math.sin(t * 6);
       ctx.fillStyle = 'rgba(0,0,0,' + (0.3 + 0.7 * a).toFixed(2) + ')';
       ctx.beginPath();
-      ctx.moveTo(W / 2 - 9, w.T + 10);
-      ctx.lineTo(W / 2 + 9, w.T + 10);
-      ctx.lineTo(W / 2, w.T + 24);
+      ctx.moveTo(W / 2 - 8, w.T + 10);
+      ctx.lineTo(W / 2 + 8, w.T + 10);
+      ctx.lineTo(W / 2, w.T + 22);
       ctx.closePath();
       ctx.fill();
       ctx.font = 'bold 10px monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'alphabetic';
-      ctx.fillText('GATE ' + Math.max(0, Math.ceil(this.GATE_T - t)) + 's', W / 2, w.T + 38);
+      ctx.fillText('GATE ' + Math.max(0, Math.ceil(this.GATE_T - t)) + 's', W / 2, w.T + 36);
     }
+
+    // ショックウェーブ
     for (const s of this.shocks) {
       const a = Math.max(0, 1 - s.t / s.dur);
-      ctx.strokeStyle = 'rgba(255,0,0,' + (a * 0.9).toFixed(2) + ')';
+      ctx.strokeStyle = 'rgba(255,30,30,' + (a * 0.95).toFixed(2) + ')';
       ctx.lineWidth = 5 * a + 1;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, 6.29);
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(0,0,0,' + (a * 0.5).toFixed(2) + ')';
+      ctx.strokeStyle = 'rgba(0,0,0,' + (a * 0.4).toFixed(2) + ')';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r * 0.75, 0, 6.29);
       ctx.stroke();
     }
+
+    // 弾丸
     for (const b of this.bullets) {
-      ctx.strokeStyle = 'rgba(255,0,0,0.4)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255,40,40,0.5)';
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(b.x - b.vx * 0.03, b.y - b.vy * 0.03);
       ctx.lineTo(b.x, b.y);
       ctx.stroke();
-      ctx.fillStyle = '#FF0000';
+      ctx.fillStyle = '#FF2222';
       ctx.beginPath();
       ctx.arc(b.x, b.y, b.r, 0, 6.29);
       ctx.fill();
     }
+
+    // 油圧シリンダー（敵）
     for (const e of this.enemies) {
       ctx.save();
       ctx.translate(e.x, e.y);
@@ -1143,21 +1318,26 @@ const Game = {
       const bodyH = e.r * 1.35;
       const pistonLen = e.r * 1.15;
       const pistonH = e.r * 0.55;
-      ctx.fillStyle = e.flash > 0 ? '#FF0000' : '#000000';
+
+      ctx.fillStyle = e.flash > 0 ? '#FF2222' : '#222226';
       ctx.fillRect(-bodyW / 2, -bodyH / 2, bodyW, bodyH);
       ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.5;
       ctx.strokeRect(-bodyW / 2 + 1, -bodyH / 2 + 1, bodyW - 2, bodyH - 2);
-      ctx.fillStyle = '#FF0000';
+
+      ctx.fillStyle = '#FF2222';
       ctx.fillRect(bodyW / 2 - 2, -pistonH / 2, pistonLen, pistonH);
+
       ctx.fillStyle = '#FFFFFF';
       ctx.beginPath();
-      ctx.arc(0, 0, e.r * 0.34, 0, 6.29);
+      ctx.arc(0, 0, e.r * 0.35, 0, 6.29);
       ctx.fill();
-      ctx.fillStyle = e.flash > 0 ? '#FFFFFF' : '#FF0000';
+
+      ctx.fillStyle = e.flash > 0 ? '#FFFFFF' : '#FF2222';
       ctx.beginPath();
-      ctx.arc(0, 0, e.r * 0.16, 0, 6.29);
+      ctx.arc(0, 0, e.r * 0.18, 0, 6.29);
       ctx.fill();
+
       if (e.hp > 1) {
         ctx.fillStyle = '#FFFFFF';
         ctx.beginPath();
@@ -1166,13 +1346,17 @@ const Game = {
       }
       ctx.restore();
     }
+
+    // 赤いコア（プレイヤー）
     if (!this.over) {
       const invA = P.inv > 0 ? 0.55 + 0.45 * Math.abs(Math.sin(t * 12)) : 1;
       ctx.save();
       ctx.globalAlpha = invA;
       ctx.translate(P.x, P.y);
-      ctx.rotate(t * 2);
-      ctx.strokeStyle = 'rgba(255,0,0,0.5)';
+
+      // コアの外側リング
+      ctx.rotate(t * 2.2);
+      ctx.strokeStyle = 'rgba(255,20,20,0.6)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       for (let k = 0; k < 6; k++) {
@@ -1181,36 +1365,47 @@ const Game = {
         ctx.lineTo(Math.cos(a) * 19, Math.sin(a) * 19);
       }
       ctx.stroke();
-      ctx.fillStyle = '#FF0000';
+
+      // 赤い芯
+      ctx.fillStyle = '#E80018';
       ctx.beginPath();
       ctx.arc(0, 0, 12, 0, 6.29);
       ctx.fill();
+
+      // 中心の脈動光
       ctx.fillStyle = '#FFFFFF';
       ctx.beginPath();
-      ctx.arc(0, 0, 5 + Math.sin(t * 5) * 1.2, 0, 6.29);
+      ctx.arc(0, 0, 4.5 + Math.sin(t * 6) * 1.2, 0, 6.29);
       ctx.fill();
       ctx.restore();
-      const fx = P.x + Math.cos(P.face) * 24, fy = P.y + Math.sin(P.face) * 24;
-      ctx.fillStyle = 'rgba(255,0,0,' + invA.toFixed(2) + ')';
+
+      // 照準ポインター
+      const fx = P.x + Math.cos(P.face) * 23;
+      const fy = P.y + Math.sin(P.face) * 23;
+      ctx.fillStyle = 'rgba(232,0,24,' + invA.toFixed(2) + ')';
       ctx.beginPath();
       ctx.moveTo(fx, fy);
-      ctx.lineTo(fx - Math.cos(P.face - 0.5) * 7, fy - Math.sin(P.face - 0.5) * 7);
-      ctx.lineTo(fx - Math.cos(P.face + 0.5) * 7, fy - Math.sin(P.face + 0.5) * 7);
+      ctx.lineTo(fx - Math.cos(P.face - 0.45) * 7, fy - Math.sin(P.face - 0.45) * 7);
+      ctx.lineTo(fx - Math.cos(P.face + 0.45) * 7, fy - Math.sin(P.face + 0.45) * 7);
       ctx.closePath();
       ctx.fill();
+
+      // 反動蓄積ゲージリング
       if (this.gauge > 0.02) {
-        ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+        ctx.strokeStyle = 'rgba(0,0,0,0.2)';
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(P.x, P.y, 22, 0, 6.29);
         ctx.stroke();
-        ctx.strokeStyle = '#FF0000';
+        ctx.strokeStyle = '#FF1818';
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(P.x, P.y, 22, -Math.PI / 2, -Math.PI / 2 + this.gauge * Math.PI * 2);
         ctx.stroke();
       }
     }
+
+    // パーティクル
     for (const p of this.parts) {
       const a = Math.max(0, p.life / p.max);
       ctx.globalAlpha = a;
@@ -1220,60 +1415,79 @@ const Game = {
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-    ctx.font = 'bold 14px monospace';
+
+    // HUD 表示
+    ctx.font = 'bold 13px monospace';
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('SCORE ' + String(Math.max(0, api.score | 0)).padStart(4, '0'), 10, 22);
+    ctx.fillStyle = '#111111';
+    ctx.fillText('SCORE ' + String(Math.max(0, api.score | 0)).padStart(4, '0'), 14, 24);
+
+    // コア耐久度（HP）
     ctx.textAlign = 'right';
     for (let i = 0; i < P.maxHp; i++) {
-      const px = W - 12 - i * 16;
+      const px = W - 14 - i * 16;
       if (i < P.hp) {
-        ctx.fillStyle = '#FF0000';
+        ctx.fillStyle = '#E80018';
         ctx.beginPath();
-        ctx.arc(px, 17, 5, 0, 6.29);
+        ctx.arc(px, 19, 5.5, 0, 6.29);
         ctx.fill();
       } else {
-        ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+        ctx.strokeStyle = 'rgba(0,0,0,0.3)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(px, 17, 5, 0, 6.29);
+        ctx.arc(px, 19, 5.5, 0, 6.29);
         ctx.stroke();
       }
     }
+
+    // 中央タイマー / アナウンス
     ctx.textAlign = 'center';
-    ctx.fillStyle = this.gate ? '#FF0000' : '#FFFFFF';
     ctx.font = 'bold 12px monospace';
-    if (this.gate) ctx.fillText('>> EXIT <<', W / 2, 22);
-    else if (this.gateWarn) ctx.fillText('GATE ' + Math.max(0, Math.ceil(this.GATE_T - t)) + 's', W / 2, 22);
-    else ctx.fillText('T-' + Math.max(0, Math.ceil(this.GATE_T - t)) + 's', W / 2, 22);
-    if (w.B > 44) {
-      const bw2 = 120, bh2 = 8, bx2 = W / 2 - bw2 / 2, by2 = H - w.B + (w.B - bh2) / 2;
+    if (this.gate) {
+      ctx.fillStyle = '#E80018';
+      ctx.fillText('>> ESCAPE NOW <<', W / 2, 24);
+    } else if (this.gateWarn) {
+      ctx.fillStyle = '#E80018';
+      ctx.fillText('GATE IN ' + Math.max(0, Math.ceil(this.GATE_T - t)) + 's', W / 2, 24);
+    } else {
+      ctx.fillStyle = '#222222';
+      ctx.fillText('GATE ' + Math.max(0, Math.ceil(this.GATE_T - t)) + 's', W / 2, 24);
+    }
+
+    // 下部：反動インジケーターバー
+    if (w.B > 42) {
+      const bw2 = 120, bh2 = 7;
+      const bx2 = W / 2 - bw2 / 2;
+      const by2 = H - w.B + (w.B - bh2) / 2;
       ctx.fillStyle = 'rgba(255,255,255,0.25)';
       ctx.fillRect(bx2, by2, bw2, bh2);
-      ctx.fillStyle = '#FF0000';
+      ctx.fillStyle = '#FF1818';
       ctx.fillRect(bx2, by2, bw2 * this.gauge, bh2);
       ctx.strokeStyle = 'rgba(255,255,255,0.7)';
       ctx.lineWidth = 1;
       ctx.strokeRect(bx2 + 0.5, by2 + 0.5, bw2 - 1, bh2 - 1);
-      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
       ctx.font = 'bold 9px monospace';
-      ctx.fillText('RECOIL', W / 2, by2 - 3);
+      ctx.fillText('RECOIL FORCE', W / 2, by2 - 4);
     }
+
+    // クリア＆ゲームオーバー画面
     if (this.cleared) {
-      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
       ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#000000';
-      ctx.font = 'bold 26px monospace';
-      ctx.fillText('CLEAR', W / 2, H / 2);
+      ctx.fillStyle = '#111111';
+      ctx.font = 'bold 28px monospace';
+      ctx.fillText('STAGE ESCAPED', W / 2, H / 2);
     }
     if (this.over) {
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
       ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#FF0000';
-      ctx.font = 'bold 26px monospace';
-      ctx.fillText('CORE LOST', W / 2, H / 2);
+      ctx.fillStyle = '#FF1818';
+      ctx.font = 'bold 28px monospace';
+      ctx.fillText('CORE CRUSHED', W / 2, H / 2);
     }
+
     ctx.restore();
   }
 };
