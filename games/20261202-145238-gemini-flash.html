@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261202-145238-gemini-flash", "title": "ぽかぽか森のカート杯", "summary": "パステル調の絵本の世界で動物たちがカート勝負！ドラッグ操作で森のワインディングロードを駆け抜け、1位でゴールを目指す正統派3Dレース。", "rules": ["画面上を指やマウスで左右にドラッグして、自動で直進するカートのハンドルを左右に切ります。", "コース上の「ふしぎな木箱」を割ると、加速ベリーや邪魔な木の実などのアイテムがその場で即座に発動します。", "倒木や水たまりに触れるとスピンして大幅に減速し、ライバルに一気に追い抜かれます。", "ライバルの動物3匹と競い合い、全3周（約3分間）を走り抜けて1位でゴールすればステージクリアです。"], "controls": {"スマホ": "画面に指を置いて左右にドラッグするとハンドルを切り、左右に曲がります（前進は自動）。", "PC": "画面上でマウスの左ボタンを押したまま左右にドラッグするとハンドルを切ります（前進は自動）。"}, "cfg": {"mode": "3d", "w": 360, "h": 640, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261202-145238-gemini-flash", "title": "ぽかぽか森のカート杯", "summary": "パステル調の絵本の世界で動物たちがカート勝負！ドラッグ操作で森のワインディングロードを駆け抜け、1位でゴールを目指す正統派3Dレース。", "rules": ["画面上を指やマウスで左右にドラッグして、自動で直進するカートのハンドルを左右に切ります（操作は穏やかで、大きく動かしすぎると曲がりすぎます）。", "コース上の「ふしぎな木箱」を割ると、加速ベリー、松ぼっくり、樹液などのアイテムがその場で即座に発動します。", "倒木や水たまりに触れるとスピンして大幅に減速します。", "ライバルの動物3匹と競い合い、全3周（約3分間）を走り抜けて1位でゴールすればステージクリアです。"], "controls": {"スマホ": "画面に指を置いて左右にドラッグ（指を置いたまま左右に動かす）するとハンドルを切り、左右に曲がります（前進は自動）。", "PC": "画面上でマウスの左ボタンを押したまま左右にドラッグするか、矢印キー（←/→）でハンドルを切ります（前進は自動）。"}, "cfg": {"mode": "3d", "w": 360, "h": 640, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script type="module">
 import * as THREE from "three";
 "use strict";
@@ -678,31 +678,27 @@ function __boot(game) {
 // ===== ここからゲーム固有のコード =====
 const Game = {
   api: null,
-  init(api) {
+  init: function (api) {
     this.api = api;
-    const T = api.THREE;
+    var T = api.THREE;
     this.T = T;
-    const scene = api.scene;
-    const camera = api.camera;
+    var scene = api.scene;
+    var camera = api.camera;
 
-    // パステル調の背景とフォグ
     scene.background = new T.Color(0xd7f2ee);
     scene.fog = new T.Fog(0xd7f2ee, 45, 140);
 
-    // ライティング（やわらかい絵本風）
-    const hemi = new T.HemisphereLight(0xfffae8, 0xa3d9c9, 1.2);
+    var hemi = new T.HemisphereLight(0xfffae8, 0xa3d9c9, 1.2);
     scene.add(hemi);
-    const dir = new T.DirectionalLight(0xfff3db, 1.0);
+    var dir = new T.DirectionalLight(0xfff3db, 1.0);
     dir.position.set(25, 45, 20);
     scene.add(dir);
 
-    // カメラ設定
     camera.fov = 60;
     camera.near = 0.5;
     camera.far = 250;
     camera.updateProjectionMatrix();
 
-    // 共通マテリアル（パステルカラー絵本風）
     this.mat = {
       ground: new T.MeshStandardMaterial({ color: 0xaee6c5, roughness: 0.95 }),
       road: new T.MeshStandardMaterial({ color: 0xfbf1dc, roughness: 0.85 }),
@@ -719,11 +715,10 @@ const Game = {
       boxRibbon: new T.MeshStandardMaterial({ color: 0xff8fa3, roughness: 0.6 }),
       cone: new T.MeshStandardMaterial({ color: 0x946038, roughness: 0.9 }),
       berry: new T.MeshStandardMaterial({ color: 0xff5376, roughness: 0.4 }),
-      sap: new T.MeshStandardMaterial({ color: 0xefa93a, roughness: 0.3, transparent: true, opacity: 0.85 }),
+      sap: new T.MeshStandardMaterial({ color: 0xefa93a, roughness: 0.3, transparent: true, opacity: 0.85 })
     };
 
-    // コーススプライン定義（オーバル＋ゆるやかなワインディング）
-    const trackPoints = [
+    var trackPoints = [
       new T.Vector3(0, 0, 0),
       new T.Vector3(25, 0, -45),
       new T.Vector3(70, 0, -65),
@@ -736,34 +731,42 @@ const Game = {
       new T.Vector3(-85, 0, 80),
       new T.Vector3(-105, 0, 30),
       new T.Vector3(-80, 0, -25),
-      new T.Vector3(-35, 0, -35),
+      new T.Vector3(-35, 0, -35)
     ];
     this.curve = new T.CatmullRomCurve3(trackPoints, true, 'centripetal');
     this.trackLength = this.curve.getLength();
     this.TOTAL_LAPS = 3;
     this.ROAD_HALF = 5.2;
 
-    // 地面メッシュ
-    const groundGeo = new T.PlaneGeometry(380, 380);
-    const ground = new T.Mesh(groundGeo, this.mat.ground);
+    var groundGeo = new T.PlaneGeometry(380, 380);
+    var ground = new T.Mesh(groundGeo, this.mat.ground);
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.05;
     scene.add(ground);
 
-    // コース路面の生成（リボンメッシュ）
     this.buildTrackMesh();
 
-    // プレイヤーカート（子グマ）
+    if (!this.racerGeos) {
+      var wheelGeo = new T.CylinderGeometry(0.32, 0.32, 0.3, 10);
+      wheelGeo.rotateZ(Math.PI / 2);
+      this.racerGeos = {
+        body: new T.BoxGeometry(1.6, 0.45, 2.2),
+        wheel: wheelGeo,
+        head: new T.SphereGeometry(0.55, 12, 10),
+        ear: new T.SphereGeometry(0.22, 8, 8),
+        nose: new T.SphereGeometry(0.12, 6, 6)
+      };
+    }
+
     this.player = this.createRacer({
       name: 'あなた (子グマ)',
       bodyColor: 0xb58257,
       earColor: 0xffd1ba,
       kartColor: 0x8cc5b2,
       isPlayer: true,
-      maxSpeed: 23.5,
+      maxSpeed: 23.5
     });
 
-    // ライバル3匹（リス、ウサギ、タヌキ）
     this.rivals = [
       this.createRacer({
         name: 'リス',
@@ -773,7 +776,7 @@ const Game = {
         isPlayer: false,
         maxSpeed: 22.8,
         offsetTarget: -2.0,
-        skill: 0.96,
+        skill: 0.96
       }),
       this.createRacer({
         name: 'ウサギ',
@@ -783,7 +786,7 @@ const Game = {
         isPlayer: false,
         maxSpeed: 23.2,
         offsetTarget: 1.8,
-        skill: 0.99,
+        skill: 0.99
       }),
       this.createRacer({
         name: 'タヌキ',
@@ -793,84 +796,80 @@ const Game = {
         isPlayer: false,
         maxSpeed: 22.5,
         offsetTarget: 0.2,
-        skill: 0.94,
-      }),
+        skill: 0.94
+      })
     ];
 
-    // 全走者初期配置
-    this.allRacers = [this.player, ...this.rivals];
-    const startOffsets = [-1.8, 1.8, -1.8, 1.8];
-    const startDists = [0, -7, -14, -21];
-    this.allRacers.forEach((r, idx) => {
+    this.allRacers = [this.player].concat(this.rivals);
+    var startOffsets = [-1.8, 1.8, -1.8, 1.8];
+    var startDists = [0, -7, -14, -21];
+    var self = this;
+    this.allRacers.forEach(function (r, idx) {
       r.dist = startDists[idx];
       r.offset = startOffsets[idx];
       r.speed = 0;
       r.lap = 1;
       r.spinT = 0;
       r.boostT = 0;
-      this.updateRacerPose(r, 0);
+      self.updateRacerPose(r, 0);
     });
 
-    // コース上のオブジェクト（アイテム箱、水たまり、倒木）
     this.hazards = [];
     this.itemBoxes = [];
-    this.projectiles = []; // 松ぼっくり・樹液トラップ
+    this.projectiles = [];
+    this.coneGeo = new T.ConeGeometry(0.5, 0.8, 6);
+    this.sapGeo = new T.CylinderGeometry(1.1, 1.2, 0.1, 8);
     this.initTrackObjects();
-
-    // 背景の木・装飾
     this.initScenery();
 
-    // 状態管理
     this.gameTime = 0;
     this.startCountdown = 3.0;
-    this.state = 'racing'; // 'racing', 'goal', 'over'
+    this.state = 'racing';
     this.goalRank = 1;
     this.stateT = 0;
     this.activeItemMsg = '';
     this.itemMsgT = 0;
+    this.ended = false;
 
-    // カメラ位置イージング用
     this.camPos = new T.Vector3(0, 5, 10);
     this.camLook = new T.Vector3(0, 1, 0);
   },
 
-  buildTrackMesh() {
-    const T = this.T;
-    const segs = 240;
-    const roadGeom = new T.BufferGeometry();
-    const borderGeom = new T.BufferGeometry();
-    const roadVerts = [];
-    const roadIdx = [];
-    const bVerts = [];
-    const bIdx = [];
+  buildTrackMesh: function () {
+    var T = this.T;
+    var segs = 240;
+    var roadGeom = new T.BufferGeometry();
+    var borderGeom = new T.BufferGeometry();
+    var roadVerts = [];
+    var roadIdx = [];
+    var bVerts = [];
+    var bIdx = [];
 
-    const hw = this.ROAD_HALF;
-    const bhw = hw + 0.6;
+    var hw = this.ROAD_HALF;
+    var bhw = hw + 0.6;
 
-    for (let i = 0; i <= segs; i++) {
-      const u = i / segs;
-      const pt = this.curve.getPointAt(u % 1.0);
-      const tangent = this.curve.getTangentAt(u % 1.0).normalize();
-      const norm = new T.Vector3(-tangent.z, 0, tangent.x).normalize();
+    for (var i = 0; i <= segs; i++) {
+      var u = i / segs;
+      var pt = this.curve.getPointAt(u % 1.0);
+      var tangent = this.curve.getTangentAt(u % 1.0).normalize();
+      var norm = new T.Vector3(-tangent.z, 0, tangent.x).normalize();
 
-      // Road
-      const pL = pt.clone().addScaledVector(norm, -hw);
-      const pR = pt.clone().addScaledVector(norm, hw);
+      var pL = pt.clone().addScaledVector(norm, -hw);
+      var pR = pt.clone().addScaledVector(norm, hw);
       roadVerts.push(pL.x, 0.02, pL.z, pR.x, 0.02, pR.z);
 
-      // Borders
-      const bpL = pt.clone().addScaledVector(norm, -bhw);
-      const bpR = pt.clone().addScaledVector(norm, bhw);
+      var bpL = pt.clone().addScaledVector(norm, -bhw);
+      var bpR = pt.clone().addScaledVector(norm, bhw);
       bVerts.push(bpL.x, 0.01, bpL.z, pL.x, 0.01, pL.z);
       bVerts.push(pR.x, 0.01, pR.z, bpR.x, 0.01, bpR.z);
 
       if (i < segs) {
-        const v = i * 2;
+        var v = i * 2;
         roadIdx.push(v, v + 1, v + 2, v + 2, v + 1, v + 3);
 
-        const bv = i * 4;
-        bIdx.push(bv, bv + 1, bv + 2, bv + 2, bv + 1, bv + 3);
-        bIdx.push(bv + 2, bv + 3, bv + 6, bv + 6, bv + 3, bv + 7);
+        var bv = i * 4;
+        bIdx.push(bv, bv + 1, bv + 5, bv + 5, bv + 1, bv + 4);
+        bIdx.push(bv + 2, bv + 3, bv + 7, bv + 7, bv + 3, bv + 6);
       }
     }
 
@@ -884,21 +883,20 @@ const Game = {
     borderGeom.computeVertexNormals();
     this.api.scene.add(new T.Mesh(borderGeom, this.mat.roadBorder));
 
-    // スタート/ゴールゲート
-    const sPt = this.curve.getPointAt(0);
-    const sTan = this.curve.getTangentAt(0).normalize();
-    const sNorm = new T.Vector3(-sTan.z, 0, sTan.x).normalize();
-    const gateG = new T.Group();
-    const postGeo = new T.CylinderGeometry(0.35, 0.35, 5, 8);
-    const p1 = new T.Mesh(postGeo, this.mat.darkWood);
+    var sPt = this.curve.getPointAt(0);
+    var sTan = this.curve.getTangentAt(0).normalize();
+    var sNorm = new T.Vector3(-sTan.z, 0, sTan.x).normalize();
+    var gateG = new T.Group();
+    var postGeo = new T.CylinderGeometry(0.35, 0.35, 5, 8);
+    var p1 = new T.Mesh(postGeo, this.mat.darkWood);
     p1.position.copy(sPt).addScaledVector(sNorm, -hw - 0.5);
     p1.position.y = 2.5;
-    const p2 = new T.Mesh(postGeo, this.mat.darkWood);
+    var p2 = new T.Mesh(postGeo, this.mat.darkWood);
     p2.position.copy(sPt).addScaledVector(sNorm, hw + 0.5);
     p2.position.y = 2.5;
 
-    const bannerGeo = new T.BoxGeometry(hw * 2 + 1.2, 0.8, 0.3);
-    const banner = new T.Mesh(bannerGeo, this.mat.boxRibbon);
+    var bannerGeo = new T.BoxGeometry(hw * 2 + 1.2, 0.8, 0.3);
+    var banner = new T.Mesh(bannerGeo, this.mat.boxRibbon);
     banner.position.copy(sPt);
     banner.position.y = 4.7;
     banner.rotation.y = Math.atan2(sTan.x, sTan.z);
@@ -907,49 +905,41 @@ const Game = {
     this.api.scene.add(gateG);
   },
 
-  createRacer(cfg) {
-    const T = this.T;
-    const group = new T.Group();
+  createRacer: function (cfg) {
+    var T = this.T;
+    var group = new T.Group();
 
-    // カート木製ボディ
-    const bodyG = new T.BoxGeometry(1.6, 0.45, 2.2);
-    const bodyMat = new T.MeshStandardMaterial({ color: cfg.kartColor, roughness: 0.7 });
-    const body = new T.Mesh(bodyG, bodyMat);
+    var bodyMat = new T.MeshStandardMaterial({ color: cfg.kartColor, roughness: 0.7 });
+    var body = new T.Mesh(this.racerGeos.body, bodyMat);
     body.position.y = 0.45;
     group.add(body);
 
-    // 車輪4つ
-    const wheelGeo = new T.CylinderGeometry(0.32, 0.32, 0.3, 10);
-    wheelGeo.rotateZ(Math.PI / 2);
-    const wPositions = [
+    var wPositions = [
       [-0.85, 0.32, -0.7],
       [0.85, 0.32, -0.7],
       [-0.85, 0.32, 0.7],
-      [0.85, 0.32, 0.7],
+      [0.85, 0.32, 0.7]
     ];
-    wPositions.forEach((pos) => {
-      const w = new T.Mesh(wheelGeo, this.mat.wheel);
+    var self = this;
+    wPositions.forEach(function (pos) {
+      var w = new T.Mesh(self.racerGeos.wheel, self.mat.wheel);
       w.position.set(pos[0], pos[1], pos[2]);
       group.add(w);
     });
 
-    // キャラクター頭部
-    const headMat = new T.MeshStandardMaterial({ color: cfg.bodyColor, roughness: 0.8 });
-    const earMat = new T.MeshStandardMaterial({ color: cfg.earColor, roughness: 0.8 });
-    const head = new T.Mesh(new T.SphereGeometry(0.55, 12, 10), headMat);
+    var headMat = new T.MeshStandardMaterial({ color: cfg.bodyColor, roughness: 0.8 });
+    var earMat = new T.MeshStandardMaterial({ color: cfg.earColor, roughness: 0.8 });
+    var head = new T.Mesh(this.racerGeos.head, headMat);
     head.position.set(0, 1.1, -0.15);
     group.add(head);
 
-    // 耳
-    const earG = new T.SphereGeometry(0.22, 8, 8);
-    const earL = new T.Mesh(earG, earMat);
+    var earL = new T.Mesh(this.racerGeos.ear, earMat);
     earL.position.set(-0.4, 1.5, -0.15);
-    const earR = new T.Mesh(earG, earMat);
+    var earR = new T.Mesh(this.racerGeos.ear, earMat);
     earR.position.set(0.4, 1.5, -0.15);
     group.add(earL, earR);
 
-    // 鼻
-    const nose = new T.Mesh(new T.SphereGeometry(0.12, 6, 6), this.mat.darkWood);
+    var nose = new T.Mesh(this.racerGeos.nose, this.mat.darkWood);
     nose.position.set(0, 1.05, 0.38);
     group.add(nose);
 
@@ -958,7 +948,7 @@ const Game = {
     return {
       name: cfg.name,
       isPlayer: cfg.isPlayer,
-      group,
+      group: group,
       dist: 0,
       offset: 0,
       offsetTarget: cfg.offsetTarget || 0,
@@ -971,139 +961,140 @@ const Game = {
       pos: new T.Vector3(),
       dir: new T.Vector3(),
       finished: false,
-      finishRank: 0,
+      finishRank: 0
     };
   },
 
-  initTrackObjects() {
-    const T = this.T;
-    const boxGeo = new T.BoxGeometry(1.2, 1.2, 1.2);
-    const puddleGeo = new T.CylinderGeometry(1.6, 1.8, 0.05, 12);
-    const logGeo = new T.CylinderGeometry(0.4, 0.45, 3.2, 8);
+  initTrackObjects: function () {
+    var T = this.T;
+    var boxGeo = new T.BoxGeometry(1.2, 1.2, 1.2);
+    var ribbonGeo = new T.BoxGeometry(1.25, 0.25, 1.25);
+    var puddleGeo = new T.CylinderGeometry(1.6, 1.8, 0.05, 12);
+    var logGeo = new T.CylinderGeometry(0.4, 0.45, 3.2, 8);
     logGeo.rotateZ(Math.PI / 2);
 
-    // コースに沿って木箱と障害物を配置
-    const totalBoxes = 9;
-    for (let i = 0; i < totalBoxes; i++) {
-      const u = (i + 0.5) / totalBoxes;
-      const g = new T.Group();
-      const b = new T.Mesh(boxGeo, this.mat.box);
+    var totalBoxes = 9;
+    for (var i = 0; i < totalBoxes; i++) {
+      var u = (i + 0.5) / totalBoxes;
+      var g = new T.Group();
+      var b = new T.Mesh(boxGeo, this.mat.box);
       b.position.y = 0.8;
-      const ribbon = new T.Mesh(new T.BoxGeometry(1.25, 0.25, 1.25), this.mat.boxRibbon);
+      var ribbon = new T.Mesh(ribbonGeo, this.mat.boxRibbon);
       ribbon.position.y = 0.8;
       g.add(b, ribbon);
       this.api.scene.add(g);
 
-      const offset = ((i % 3) - 1) * 2.2;
+      var offset = ((i % 3) - 1) * 2.2;
       this.itemBoxes.push({
         group: g,
-        u,
-        offset,
+        u: u,
+        offset: offset,
         respawnT: 0,
-        active: true,
+        active: true
       });
     }
 
-    // 障害物: 水たまりと丸太
-    const hazardPlacements = [
+    var hazardPlacements = [
       { u: 0.12, offset: 1.5, type: 'puddle' },
       { u: 0.28, offset: -2.0, type: 'log' },
       { u: 0.45, offset: 0.0, type: 'puddle' },
       { u: 0.62, offset: 2.2, type: 'log' },
       { u: 0.78, offset: -1.6, type: 'puddle' },
-      { u: 0.90, offset: 1.2, type: 'log' },
+      { u: 0.90, offset: 1.2, type: 'log' }
     ];
 
-    hazardPlacements.forEach((hz) => {
-      let m;
+    var self = this;
+    hazardPlacements.forEach(function (hz) {
+      var m;
       if (hz.type === 'puddle') {
-        m = new T.Mesh(puddleGeo, this.mat.puddle);
+        m = new T.Mesh(puddleGeo, self.mat.puddle);
         m.position.y = 0.03;
       } else {
-        m = new T.Mesh(logGeo, this.mat.darkWood);
+        m = new T.Mesh(logGeo, self.mat.darkWood);
         m.position.y = 0.4;
       }
-      this.api.scene.add(m);
-      this.hazards.push({
+      self.api.scene.add(m);
+      self.hazards.push({
         mesh: m,
         u: hz.u,
         offset: hz.offset,
-        type: hz.type,
+        type: hz.type
       });
     });
 
-    // 障害物・箱の位置をトラック上に配置
     this.updateStaticObjectTransforms();
   },
 
-  updateStaticObjectTransforms() {
-    this.itemBoxes.forEach((ib) => {
-      const pt = this.curve.getPointAt(ib.u);
-      const tan = this.curve.getTangentAt(ib.u).normalize();
-      const norm = new this.T.Vector3(-tan.z, 0, tan.x).normalize();
+  updateStaticObjectTransforms: function () {
+    var T = this.T;
+    var self = this;
+
+    this.itemBoxes.forEach(function (ib) {
+      var pt = self.curve.getPointAt(ib.u);
+      var tan = self.curve.getTangentAt(ib.u).normalize();
+      var norm = new T.Vector3(-tan.z, 0, tan.x).normalize();
       ib.group.position.copy(pt).addScaledVector(norm, ib.offset);
     });
 
-    this.hazards.forEach((hz) => {
-      const pt = this.curve.getPointAt(hz.u);
-      const tan = this.curve.getTangentAt(hz.u).normalize();
-      const norm = new this.T.Vector3(-tan.z, 0, tan.x).normalize();
+    this.hazards.forEach(function (hz) {
+      var pt = self.curve.getPointAt(hz.u);
+      var tan = self.curve.getTangentAt(hz.u).normalize();
+      var norm = new T.Vector3(-tan.z, 0, tan.x).normalize();
       hz.mesh.position.copy(pt).addScaledVector(norm, hz.offset);
       hz.mesh.rotation.y = Math.atan2(tan.x, tan.z);
     });
   },
 
-  initScenery() {
-    const T = this.T;
-    const trunkGeo = new T.CylinderGeometry(0.3, 0.45, 2.2, 7);
-    const leafGeos = [
+  initScenery: function () {
+    var T = this.T;
+    var trunkGeo = new T.CylinderGeometry(0.3, 0.45, 2.2, 7);
+    var leafGeos = [
       new T.ConeGeometry(2.0, 3.8, 7),
       new T.SphereGeometry(1.9, 8, 7),
-      new T.ConeGeometry(1.8, 3.2, 7),
+      new T.ConeGeometry(1.8, 3.2, 7)
     ];
-    const leafMats = [this.mat.leaf1, this.mat.leaf2, this.mat.leaf3];
+    var leafMats = [this.mat.leaf1, this.mat.leaf2, this.mat.leaf3];
 
-    // コース外周・内周に木をまばらに配置
-    for (let i = 0; i < 90; i++) {
-      const u = Math.random();
-      const pt = this.curve.getPointAt(u);
-      const tan = this.curve.getTangentAt(u).normalize();
-      const norm = new T.Vector3(-tan.z, 0, tan.x).normalize();
+    for (var i = 0; i < 90; i++) {
+      var u = Math.random();
+      var pt = this.curve.getPointAt(u);
+      var tan = this.curve.getTangentAt(u).normalize();
+      var norm = new T.Vector3(-tan.z, 0, tan.x).normalize();
 
-      const side = Math.random() < 0.5 ? -1 : 1;
-      const distOut = this.ROAD_HALF + 3.0 + Math.random() * 26.0;
+      var side = Math.random() < 0.5 ? -1 : 1;
+      var distOut = this.ROAD_HALF + 3.0 + Math.random() * 26.0;
 
-      const tree = new T.Group();
-      const tr = new T.Mesh(trunkGeo, this.mat.trunk);
+      var tree = new T.Group();
+      var tr = new T.Mesh(trunkGeo, this.mat.trunk);
       tr.position.y = 1.1;
 
-      const leafType = i % 3;
-      const lf = new T.Mesh(leafGeos[leafType], leafMats[i % leafMats.length]);
+      var leafType = i % 3;
+      var lf = new T.Mesh(leafGeos[leafType], leafMats[i % leafMats.length]);
       lf.position.y = 3.2;
 
       tree.add(tr, lf);
       tree.position.copy(pt).addScaledVector(norm, side * distOut);
-      const sc = 0.75 + Math.random() * 0.6;
+      var sc = 0.75 + Math.random() * 0.6;
       tree.scale.set(sc, sc, sc);
       this.api.scene.add(tree);
     }
   },
 
-  updateRacerPose(r, dt) {
-    const uRaw = r.dist / this.trackLength;
-    const u = ((uRaw % 1.0) + 1.0) % 1.0;
+  updateRacerPose: function (r, dt) {
+    var T = this.T;
+    var uRaw = r.dist / this.trackLength;
+    var u = ((uRaw % 1.0) + 1.0) % 1.0;
 
-    const pt = this.curve.getPointAt(u);
-    const tan = this.curve.getTangentAt(u).normalize();
-    const norm = new this.T.Vector3(-tan.z, 0, tan.x).normalize();
+    var pt = this.curve.getPointAt(u);
+    var tan = this.curve.getTangentAt(u).normalize();
+    var norm = new T.Vector3(-tan.z, 0, tan.x).normalize();
 
     r.pos.copy(pt).addScaledVector(norm, r.offset);
     r.dir.copy(tan);
 
     r.group.position.copy(r.pos);
 
-    // 旋回角 + スピン演出
-    const baseRot = Math.atan2(tan.x, tan.z);
+    var baseRot = Math.atan2(tan.x, tan.z);
     if (r.spinT > 0) {
       r.group.rotation.y = baseRot + (r.spinT * 18.0);
       r.group.position.y = 0.2 + Math.sin(r.spinT * 20) * 0.25;
@@ -1113,30 +1104,28 @@ const Game = {
     }
   },
 
-  triggerItem(racer) {
-    const types = ['berry', 'cone', 'sap'];
-    const it = types[Math.floor(Math.random() * types.length)];
+  triggerItem: function (racer) {
+    var types = ['berry', 'cone', 'sap'];
+    var it = types[Math.floor(Math.random() * types.length)];
+    var api = this.api;
 
-    if (racer.isPlayer) {
-      this.api.sound.play('powerup');
+    if (racer.isPlayer && api.sound && api.sound.play) {
+      api.sound.play('powerup');
     }
 
     if (it === 'berry') {
-      // はやがけベリー: 猛加速
       racer.boostT = 3.2;
       if (racer.isPlayer) {
         this.activeItemMsg = 'はやがけベリー！猛ダッシュ！';
         this.itemMsgT = 2.0;
       }
     } else if (it === 'cone') {
-      // ころがり松ぼっくり: 前方の走者を狙う
       this.spawnPineCone(racer);
       if (racer.isPlayer) {
         this.activeItemMsg = 'ころがり松ぼっくり発射！';
         this.itemMsgT = 2.0;
       }
     } else {
-      // ねばねば樹液: 後方に落とす罠
       this.spawnSapTrap(racer);
       if (racer.isPlayer) {
         this.activeItemMsg = 'ねばねば樹液を設置！';
@@ -1145,136 +1134,127 @@ const Game = {
     }
   },
 
-  spawnPineCone(shooter) {
-    const T = this.T;
-    const coneGeo = new T.ConeGeometry(0.5, 0.8, 6);
-    const mesh = new T.Mesh(coneGeo, this.mat.cone);
-    mesh.rotation.x = Math.PI / 2;
+  spawnPineCone: function (shooter) {
+    var T = this.T;
+    var mesh = new T.Mesh(this.coneGeo, this.mat.cone);
+    mesh.rotation.set(Math.PI / 2, 0, 0);
     this.api.scene.add(mesh);
 
     this.projectiles.push({
-      mesh,
+      mesh: mesh,
       type: 'cone',
-      shooter,
+      shooter: shooter,
       dist: shooter.dist + 2.0,
       offset: shooter.offset,
       speed: 38.0,
-      life: 3.5,
+      life: 3.5
     });
   },
 
-  spawnSapTrap(dropper) {
-    const T = this.T;
-    const sapGeo = new T.CylinderGeometry(1.1, 1.2, 0.1, 8);
-    const mesh = new T.Mesh(sapGeo, this.mat.sap);
+  spawnSapTrap: function (dropper) {
+    var T = this.T;
+    var mesh = new T.Mesh(this.sapGeo, this.mat.sap);
     this.api.scene.add(mesh);
 
     this.projectiles.push({
-      mesh,
+      mesh: mesh,
       type: 'sap',
       shooter: dropper,
       dist: dropper.dist - 2.5,
       offset: dropper.offset,
       speed: 0,
-      life: 14.0,
+      life: 14.0
     });
   },
 
-  update(dt) {
-    const api = this.api;
+  update: function (dt) {
+    var api = this.api;
+    if (this.ended) return;
+
     this.gameTime += dt;
 
-    // カウントダウン中
     if (this.startCountdown > 0) {
       this.startCountdown -= dt;
-      if (this.startCountdown <= 0) {
+      if (this.startCountdown <= 0 && api.sound && api.sound.play) {
         api.sound.play('powerup');
       }
     }
 
-    // プレイヤー入力（ドラッグ & 矢印キー）
     if (this.startCountdown <= 0 && this.state === 'racing') {
-      let steer = 0;
-      const inp = api.input;
+      var steer = 0;
+      var inp = api.input;
 
-      if (inp.pointer.down) {
-        // 相対ドラッグ移動
-        steer += inp.pointer.dx * 0.16;
+      if (inp.pointer && inp.pointer.down) {
+        var dx = inp.pointer.dx || 0;
+        var drag = dx * 0.032;
+        if (drag > 1.6) drag = 1.6;
+        if (drag < -1.6) drag = -1.6;
+        steer += drag;
       }
-      if (inp.left) steer -= 12.0 * dt;
-      if (inp.right) steer += 12.0 * dt;
+
+      if (inp.left) steer -= 8.5 * dt;
+      if (inp.right) steer += 8.5 * dt;
 
       this.player.offset += steer;
       this.player.offset = Math.max(-this.ROAD_HALF + 0.8, Math.min(this.ROAD_HALF - 0.8, this.player.offset));
     }
 
-    // 各レーサーの更新
-    const lapRatio = Math.min(3, Math.floor(this.player.dist / this.trackLength) + 1);
-    const rivalSpeedBonus = (lapRatio - 1) * 1.0; // 周回ごとにライバル加速
+    var lapRatio = Math.min(3, Math.floor(this.player.dist / this.trackLength) + 1);
+    var rivalSpeedBonus = (lapRatio - 1) * 1.0;
+    var self = this;
 
-    this.allRacers.forEach((r) => {
-      if (this.startCountdown > 0) return;
+    this.allRacers.forEach(function (r) {
+      if (self.startCountdown > 0) return;
 
-      // スピンタイマー
       if (r.spinT > 0) {
         r.spinT -= dt;
         r.speed = Math.max(0, r.speed - 30 * dt);
       } else {
-        // 通常加速 / ブースト
-        let targetMax = r.maxSpeed;
+        var targetMax = r.maxSpeed;
         if (!r.isPlayer) targetMax += rivalSpeedBonus;
         if (r.boostT > 0) {
           r.boostT -= dt;
           targetMax += 9.0;
         }
 
-        // コースアウト減速
-        if (Math.abs(r.offset) > this.ROAD_HALF) {
+        if (Math.abs(r.offset) > self.ROAD_HALF) {
           targetMax *= 0.55;
         }
 
         r.speed += (targetMax - r.speed) * Math.min(1.0, 3.2 * dt);
       }
 
-      // ライバルAI走行ライン取り
       if (!r.isPlayer && r.spinT <= 0) {
-        // ゆるやかな揺らぎとインコース狙い
-        const wiggle = Math.sin(this.gameTime * 1.5 + r.skill * 10) * 1.6;
+        var wiggle = Math.sin(self.gameTime * 1.5 + r.skill * 10) * 1.6;
         r.offset += (r.offsetTarget + wiggle - r.offset) * 2.5 * dt;
-        r.offset = Math.max(-this.ROAD_HALF + 0.7, Math.min(this.ROAD_HALF - 0.7, r.offset));
+        r.offset = Math.max(-self.ROAD_HALF + 0.7, Math.min(self.ROAD_HALF - 0.7, r.offset));
       }
 
-      // 走行距離更新
-      const prevDist = r.dist;
       r.dist += r.speed * dt;
+      r.lap = Math.min(self.TOTAL_LAPS, Math.floor(Math.max(0, r.dist) / self.trackLength) + 1);
 
-      // ラップ計算
-      r.lap = Math.min(this.TOTAL_LAPS, Math.floor(Math.max(0, r.dist) / this.trackLength) + 1);
-
-      // ゴール判定（3周走破）
-      if (!r.finished && r.dist >= this.trackLength * this.TOTAL_LAPS) {
+      if (!r.finished && r.dist >= self.trackLength * self.TOTAL_LAPS) {
         r.finished = true;
-        const currentRank = this.allRacers.filter((x) => x.finished).length;
+        var currentRank = self.allRacers.filter(function (x) { return x.finished; }).length;
         r.finishRank = currentRank;
 
         if (r.isPlayer) {
-          this.state = currentRank === 1 ? 'goal' : 'over';
-          this.goalRank = currentRank;
-          this.stateT = 0;
+          self.state = currentRank === 1 ? 'goal' : 'over';
+          self.goalRank = currentRank;
+          self.stateT = 0;
           if (currentRank === 1) {
-            api.sound.play('powerup');
-            api.setScore(Math.max(100, Math.floor(2000 - this.gameTime * 12)));
+            if (api.sound && api.sound.play) api.sound.play('powerup');
+            if (api.setScore) api.setScore(Math.max(100, Math.floor(2000 - self.gameTime * 12)));
           } else {
-            api.sound.play('hit');
+            if (api.sound && api.sound.play) api.sound.play('hit');
           }
         }
       }
 
-      this.updateRacerPose(r, dt);
+      self.updateRacerPose(r, dt);
     });
 
-    // アイテム箱の回収判定とリスポーン
-    this.itemBoxes.forEach((ib) => {
+    this.itemBoxes.forEach(function (ib) {
       if (!ib.active) {
         ib.respawnT -= dt;
         if (ib.respawnT <= 0) {
@@ -1284,66 +1264,64 @@ const Game = {
       } else {
         ib.group.rotation.y += 1.8 * dt;
 
-        // 全走者との当たり判定
-        this.allRacers.forEach((r) => {
+        self.allRacers.forEach(function (r) {
           if (!ib.active) return;
-          const uR = ((r.dist / this.trackLength) % 1.0 + 1.0) % 1.0;
-          const uDist = Math.abs(uR - ib.u);
-          const circDist = Math.min(uDist, 1.0 - uDist) * this.trackLength;
-          const offDist = Math.abs(r.offset - ib.offset);
+          var uR = ((r.dist / self.trackLength) % 1.0 + 1.0) % 1.0;
+          var uDist = Math.abs(uR - ib.u);
+          var circDist = Math.min(uDist, 1.0 - uDist) * self.trackLength;
+          var offDist = Math.abs(r.offset - ib.offset);
 
           if (circDist < 2.0 && offDist < 1.4) {
             ib.active = false;
             ib.group.visible = false;
             ib.respawnT = 6.0;
-            this.triggerItem(r);
+            self.triggerItem(r);
           }
         });
       }
     });
 
-    // コース上の障害物判定（水たまり、倒木）
-    this.hazards.forEach((hz) => {
-      this.allRacers.forEach((r) => {
+    this.hazards.forEach(function (hz) {
+      self.allRacers.forEach(function (r) {
         if (r.spinT > 0) return;
-        const uR = ((r.dist / this.trackLength) % 1.0 + 1.0) % 1.0;
-        const uDist = Math.abs(uR - hz.u);
-        const circDist = Math.min(uDist, 1.0 - uDist) * this.trackLength;
-        const offDist = Math.abs(r.offset - hz.offset);
+        var uR = ((r.dist / self.trackLength) % 1.0 + 1.0) % 1.0;
+        var uDist = Math.abs(uR - hz.u);
+        var circDist = Math.min(uDist, 1.0 - uDist) * self.trackLength;
+        var offDist = Math.abs(r.offset - hz.offset);
 
         if (circDist < 1.8 && offDist < (hz.type === 'log' ? 1.9 : 1.5)) {
           r.spinT = 1.3;
-          if (r.isPlayer) {
-            api.sound.play('hit');
-          }
+          if (r.isPlayer && api.sound && api.sound.play) api.sound.play('hit');
         }
       });
     });
 
-    // 発射物・設置罠（松ぼっくり、樹液）の更新
-    for (let i = this.projectiles.length - 1; i >= 0; i--) {
-      const p = this.projectiles[i];
+    for (var i = this.projectiles.length - 1; i >= 0; i--) {
+      var p = this.projectiles[i];
       p.life -= dt;
       p.dist += p.speed * dt;
 
-      // 3D位置更新
-      const u = ((p.dist / this.trackLength) % 1.0 + 1.0) % 1.0;
-      const pt = this.curve.getPointAt(u);
-      const tan = this.curve.getTangentAt(u).normalize();
-      const norm = new this.T.Vector3(-tan.z, 0, tan.x).normalize();
+      var u = ((p.dist / this.trackLength) % 1.0 + 1.0) % 1.0;
+      var pt = this.curve.getPointAt(u);
+      var tan = this.curve.getTangentAt(u).normalize();
+      var norm = new this.T.Vector3(-tan.z, 0, tan.x).normalize();
       p.mesh.position.copy(pt).addScaledVector(norm, p.offset);
       p.mesh.position.y = p.type === 'cone' ? 0.6 : 0.04;
-      p.mesh.rotation.y = Math.atan2(tan.x, tan.z);
 
-      // 当たり判定
-      let hit = false;
-      this.allRacers.forEach((r) => {
+      if (p.type === 'cone') {
+        p.mesh.rotation.set(Math.PI / 2, Math.atan2(tan.x, tan.z), 0);
+      } else {
+        p.mesh.rotation.y = Math.atan2(tan.x, tan.z);
+      }
+
+      var hit = false;
+      this.allRacers.forEach(function (r) {
         if (hit || r.spinT > 0 || r === p.shooter) return;
-        const d = r.pos.distanceTo(p.mesh.position);
+        var d = r.pos.distanceTo(p.mesh.position);
         if (d < 1.7) {
           hit = true;
           r.spinT = p.type === 'cone' ? 1.6 : 1.4;
-          if (r.isPlayer) api.sound.play('hit');
+          if (r.isPlayer && api.sound && api.sound.play) api.sound.play('hit');
         }
       });
 
@@ -1353,55 +1331,57 @@ const Game = {
       }
     }
 
-    // カメラの追従（三人称後方視点）
-    const camTarget = this.player.pos.clone().add(new this.T.Vector3(0, 1.4, 0));
-    const backOffset = this.player.dir.clone().multiplyScalar(-9.5).add(new this.T.Vector3(0, 5.2, 0));
-    const idealCamPos = this.player.pos.clone().add(backOffset);
+    var camTarget = this.player.pos.clone().add(new this.T.Vector3(0, 1.4, 0));
+    var backOffset = this.player.dir.clone().multiplyScalar(-9.5).add(new this.T.Vector3(0, 5.2, 0));
+    var idealCamPos = this.player.pos.clone().add(backOffset);
 
     this.camPos.lerp(idealCamPos, Math.min(1.0, 7.0 * dt));
     this.camLook.lerp(camTarget, Math.min(1.0, 8.0 * dt));
     api.camera.position.copy(this.camPos);
     api.camera.lookAt(this.camLook);
 
-    // 順位ソート
-    const sorted = [...this.allRacers].sort((a, b) => b.dist - a.dist);
-    const myRank = sorted.findIndex((r) => r.isPlayer) + 1;
+    var sorted = this.allRacers.slice().sort(function (a, b) { return b.dist - a.dist; });
+    var myRank = 1;
+    for (var s = 0; s < sorted.length; s++) {
+      if (sorted[s].isPlayer) {
+        myRank = s + 1;
+        break;
+      }
+    }
 
-    // メッセージタイマー
     if (this.itemMsgT > 0) {
       this.itemMsgT -= dt;
       if (this.itemMsgT <= 0) this.activeItemMsg = '';
     }
 
-    // 終了待機と結果通知
     if (this.state !== 'racing') {
       this.stateT += dt;
       if (this.stateT > 2.5) {
+        this.ended = true;
         if (this.state === 'goal') {
-          api.clear();
+          if (api.clear) api.clear();
         } else {
-          api.gameOver();
+          if (api.gameOver) api.gameOver();
         }
       }
     }
 
-    // HUD 表示
-    const rankSuffix = ['st', 'nd', 'rd', 'th'][myRank - 1];
-    const lapStr = `Lap ${Math.min(3, this.player.lap)}/3`;
-    let hudText = `${lapStr}  |  ${myRank}${rankSuffix}`;
+    var rankSuffix = ['st', 'nd', 'rd', 'th'][myRank - 1];
+    var lapStr = 'Lap ' + Math.min(3, this.player.lap) + '/3';
+    var hudText = lapStr + '  |  ' + myRank + rankSuffix;
 
     if (this.startCountdown > 0) {
-      hudText = `よーい... ${Math.ceil(this.startCountdown)}`;
+      hudText = 'よーい... ' + Math.ceil(this.startCountdown);
     } else if (this.state === 'goal') {
-      hudText = `ゴール！ 1位優勝！ おめでとう！`;
+      hudText = 'ゴール！ 1位優勝！ おめでとう！';
     } else if (this.state === 'over') {
-      hudText = `ゴール！ ${this.goalRank}${['st', 'nd', 'rd', 'th'][this.goalRank - 1]}（1位でクリア）`;
+      hudText = 'ゴール！ ' + this.goalRank + ['st', 'nd', 'rd', 'th'][this.goalRank - 1] + '（1位でクリア）';
     } else if (this.activeItemMsg) {
-      hudText = `【${this.activeItemMsg}】 ${hudText}`;
+      hudText = '【' + this.activeItemMsg + '】 ' + hudText;
     }
 
     api.hud(hudText);
-  },
+  }
 };
 // ===== ここまで =====
 __boot(typeof Game !== "undefined" ? Game : null);
