@@ -688,6 +688,7 @@ const Game = {
     this.particles = []; this.popups = [];
     this.spawnX = 620; this.bossWX = 0; this.bossTriggered = false;
     this.shotCd = 0; this.blockFlash = 0; this.dmgFlash = 0; this.shake = 0;
+    this.spawnT = 0.5;
     this.bg1 = 0; this.bg2 = 0; this.bg3 = 0;
     this.stars = [];
     for (let i = 0; i < 26; i++) this.stars.push({ x: api.util.rand(0, api.W), y: api.util.rand(10, 120), s: api.util.rand(1, 2.4), p: api.util.rand(0, 6) });
@@ -722,11 +723,33 @@ const Game = {
     this.boss.x = this.bossWX - 240;
   },
   shadowTip() {
+    const U = this.api.util;
     const W = this.api.W, H = this.api.H;
     return {
       x: U.clamp(W - this.px, 24, W - 24),
       y: U.clamp(H - this.py, 34, H - 34)
     };
+  },
+  spawnEnemy() {
+    const U = this.api.util, W = this.api.W, H = this.api.H;
+    const elapsed = 180 - this.T;
+    const x = this.camX + W + 40 + U.rand(0, 80);
+    const y = U.rand(70, H - 70);
+    const r = U.rand(9, 13);
+    const spd = U.clamp(45 + elapsed * 0.3 + this.camX * 0.004, 45, 130);
+    const fi = U.clamp(1.9 - elapsed * 0.008, 1.0, 1.9);
+    this.enemies.push({
+      x: x,
+      y: y,
+      hy: y,
+      t: 0,
+      wob: U.rand(1.2, 2.4),
+      amp: U.rand(10, 34),
+      r: r,
+      spd: spd,
+      ft: U.rand(0.9, 1.8),
+      fi: fi
+    });
   },
   segCirc(ax, ay, bx, by, cx, cy, r) {
     const U = this.api.util;
@@ -895,6 +918,17 @@ const Game = {
         this.shake = 6;
       }
     }
+    if (!this.bossMode && elapsed > 3) {
+      this.spawnT -= dt;
+      if (this.spawnT <= 0) {
+        const cap = Math.min(7, 3 + Math.floor(elapsed / 30));
+        if (this.enemies.length < cap) {
+          this.spawnEnemy();
+          if (elapsed > 75 && this.enemies.length < cap && U.rand(0, 1) < 0.25) this.spawnEnemy();
+        }
+        this.spawnT = Math.max(1.1, 2.3 - elapsed * 0.012 - this.camX * 0.00004);
+      }
+    }
     this.bg1 = (this.bg1 + 14 * dt) % W;
     this.bg2 = (this.bg2 + 34 * dt) % W;
     this.bg3 = (this.bg3 + 70 * dt) % W;
@@ -964,8 +998,7 @@ const Game = {
       let dead = bl.x < this.camX - 40 || bl.x > this.camX + W + 40 || bl.y < -40 || bl.y > H + 40;
       if (!dead) {
         for (let o of this.obstacles) {
-          const sx = o.wx - this.camX;
-          if (bl.x > sx && bl.x < sx + o.w && bl.y > o.y && bl.y < o.y + o.h) { dead = true; break; }
+          if (bl.x > o.wx && bl.x < o.wx + o.w && bl.y > o.y && bl.y < o.y + o.h) { dead = true; break; }
         }
       }
       if (!dead && this.bossMode && !this.bossDefeated) {
