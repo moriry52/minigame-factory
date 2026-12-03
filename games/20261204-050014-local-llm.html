@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261204-050014-local-llm", "title": "双子ウミガメ：二重軌道", "summary": "横スクロールする海底で、左右に並ぶ2体のウミガメを「同時に」引っぱって飛ばし、制限回数内で光る藻を刈り取る。2体の軌道が交差したり、互いの進路を塞いだりするため、同時に発射するタイミングと角度を計算する海中パズルシューティング。", "rules": ["画面左側に上下2体のウミガメがいる。ドラッグ開始した側のガメが「主軸」となる。", "ドラッグすると、主軸ガメの発射角度と速度が決まる。もう片方のガメは「主軸と逆の角度（上下対称）」で発射される。", "指を離すと、2体のガメが同時に発射される。軌道は独立しているが、ガメ同士は衝突して停止する。", "ガメが「光る藻」に当たると消滅し、スコア+10。", "1回の発射で両方のガメがそれぞれ藻に当たると、追加で+25点のボーナスが加算される（合計+45点）。", "ガメが「棘の岩」や「敵の魚」に当たると、その1回分が無効化される（ミス）。"], "controls": {"スマホ": "画面の上下どちらかのガメを指でドラッグ（指を置いたまま動かす）すると、2体分の予測線（主軸と逆角度）が表示される。指を離すと2体同時に発射。ドラッグの角度と長さが発射方向と速度を決める。", "PC": "マウスで上下のガメのいずれかをドラッグ＆リリースすると、2体同時に発射。矢印キー（上/下）の押下で「主軸」となるガメを切り替え、矢印キー（上/下/左/右）の長押しで角度と威力を調整。矢印キーを長押ししている間にAキーまたはBキーを押すと発射可能（矢印キーを離した状態ではA/Bキーで発射できない）。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261204-050014-local-llm", "title": "双子ウミガメ：二重軌道", "summary": "横スクロールする海底で、左右に並ぶ2体のウミガメを「同時に」引っぱって飛ばし、制限回数内で光る藻を刈り取る。2体の軌道が交差したり、互いの進路を塞いだりするため、同時に発射するタイミングと角度を計算する海中パズルシューティング。", "rules": ["画面の上半分か下半分を触った側のウミガメが主軸となり、もう片方は上下対称の逆角度で2体同時に発射される。", "光る藻に当たると+10点、2体同時に当てると追加で+25点のボーナス。岩や魚、ガメ同士に衝突すると停止する。", "ガメが右端に抜けるか発射回数（各ステージ10回）終了で次ステージへ進み、全3ステージで目標の300点以上を達成するとクリア。"], "controls": {"スマホ": "画面の上半分か下半分に指を置いたまま動かして（ドラッグ）角度と威力を調整し、指を離すと2体同時に発射する。", "PC": "マウスで画面をドラッグして離すか、矢印キーで角度と威力を調整しながらAキーまたはBキーを押すと2体同時に発射する（上下キーで主軸ガメを切り替え可能）。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -855,7 +855,7 @@ const Game = {
       if (len < 1) return { vx: 300, vy: 0, len: 0.4 };
       let ang = Math.atan2(vy, vx);
       ang = U.clamp(ang, -1.15, 1.15);
-      if (i !== d.side) ang = -ang; // 非主軸は上下対称の逆角度
+      if (i !== d.side) ang = -ang;
       const pow = Math.min(len / 150, 1);
       const sp = 140 + 460 * pow;
       return { vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, len: pow };
@@ -913,7 +913,6 @@ const Game = {
   },
 
   hitAlgae(i, a) {
-    const U = this.api.util;
     const t = this.turtles[i];
     const idx = this.algae.indexOf(a);
     if (idx >= 0) this.algae.splice(idx, 1);
@@ -1023,66 +1022,68 @@ const Game = {
       t.wob += dt * 3;
     }
 
+    const flying = this.turtles[0].flying || this.turtles[1].flying;
+
     // keyboard aim
     this.kbActive = false;
-    if (inp.upPressed) this.kb.side = 0;
-    if (inp.downPressed) this.kb.side = 1;
-    if (inp.left || inp.right || inp.up || inp.down) {
-      this.kbActive = true;
-      if (inp.up) this.kb.ang = U.clamp(this.kb.ang - 1.6 * dt, -1.15, 1.15);
-      if (inp.down) this.kb.ang = U.clamp(this.kb.ang + 1.6 * dt, -1.15, 1.15);
-      if (inp.right) this.kb.pow = U.clamp(this.kb.pow + 1.2 * dt, 0.15, 1);
-      if (inp.left) this.kb.pow = U.clamp(this.kb.pow - 1.2 * dt, 0.15, 1);
-    }
-    if (this.kbActive && (inp.aPressed || inp.bPressed)) {
-      this.fire();
+    if (!flying) {
+      if (inp.upPressed) this.kb.side = 0;
+      if (inp.downPressed) this.kb.side = 1;
+      if (inp.left || inp.right || inp.up || inp.down) {
+        this.kbActive = true;
+        if (inp.up) this.kb.ang = U.clamp(this.kb.ang - 1.6 * dt, -1.15, 1.15);
+        if (inp.down) this.kb.ang = U.clamp(this.kb.ang + 1.6 * dt, -1.15, 1.15);
+        if (inp.right) this.kb.pow = U.clamp(this.kb.pow + 1.2 * dt, 0.15, 1);
+        if (inp.left) this.kb.pow = U.clamp(this.kb.pow - 1.2 * dt, 0.15, 1);
+      }
+      if (this.kbActive && (inp.aPressed || inp.bPressed)) {
+        this.fire();
+      }
     }
 
-    // pointer
-    const px = (typeof inp.x === 'number' && isFinite(inp.x)) ? inp.x : this.W / 2;
-    const py = (typeof inp.y === 'number' && isFinite(inp.y)) ? inp.y : this.H / 2;
+    // pointer / touch drag
+    const ptr = inp.pointer;
+    if (ptr) {
+      const px = (typeof ptr.x === 'number' && isFinite(ptr.x)) ? ptr.x : this.W / 2;
+      const py = (typeof ptr.y === 'number' && isFinite(ptr.y)) ? ptr.y : this.H / 2;
 
-    if (this.drag) {
-      if (inp.down) {
-        // 指の位置変化から相対移動を補正して取得する。
-        // dx/dy が利用できない端末でもドラッグが効くようにする。
-        let dx = (typeof inp.dx === 'number' && isFinite(inp.dx)) ? inp.dx : 0;
-        let dy = (typeof inp.dy === 'number' && isFinite(inp.dy)) ? inp.dy : 0;
-        if (dx === 0 && dy === 0) {
-          dx = px - this.drag.lastX;
-          dy = py - this.drag.lastY;
+      if (this.drag) {
+        if (ptr.down) {
+          let dx = (typeof ptr.dx === 'number' && isFinite(ptr.dx)) ? ptr.dx : 0;
+          let dy = (typeof ptr.dy === 'number' && isFinite(ptr.dy)) ? ptr.dy : 0;
+          if (dx === 0 && dy === 0) {
+            dx = px - this.drag.lastX;
+            dy = py - this.drag.lastY;
+          }
+          this.drag.vx += dx;
+          this.drag.vy += dy;
+          this.drag.x = px;
+          this.drag.y = py;
+          this.drag.lastX = px;
+          this.drag.lastY = py;
+          if (Math.hypot(this.drag.vx, this.drag.vy) > 6) this.drag.moved = true;
         }
-        this.drag.vx += dx;
-        this.drag.vy += dy;
-        this.drag.x = px;
-        this.drag.y = py;
-        this.drag.lastX = px;
-        this.drag.lastY = py;
-        if (Math.hypot(px - this.drag.sx, py - this.drag.sy) > 6) this.drag.moved = true;
-      }
 
-      // 指を離した瞬間に発射する。
-      // 重要: fire() は this.drag を読むため、先に null にすると初速が 0 になる。
-      if (inp.released || !inp.down) {
-        const wasDrag = this.drag.moved;
-        if (wasDrag) this.fire();
-        this.drag = null;
+        if (ptr.released || !ptr.down) {
+          const wasDrag = this.drag.moved;
+          if (wasDrag && !flying) this.fire();
+          this.drag = null;
+        }
+      } else if (!flying && (ptr.down || ptr.pressed)) {
+        this.drag = {
+          x: px, y: py,
+          sx: px, sy: py,
+          lastX: px, lastY: py,
+          vx: 0, vy: 0,
+          side: py < this.H / 2 ? 0 : 1,
+          moved: false
+        };
+        this.primary = this.drag.side;
+        api.sound.tone(300, 0.05, 'sine', 0.1, 420);
       }
-    } else if (inp.down || inp.pressed) {
-      this.drag = {
-        x: px, y: py,
-        sx: px, sy: py,
-        lastX: px, lastY: py,
-        vx: 0, vy: 0,
-        side: py < this.H / 2 ? 0 : 1,
-        moved: false
-      };
-      this.primary = this.drag.side;
-      api.sound.tone(300, 0.05, 'sine', 0.1, 420);
     }
 
     // flight physics
-    const flying = this.turtles[0].flying || this.turtles[1].flying;
     if (flying) {
       const sub = 2;
       for (let s = 0; s < sub; s++) {
@@ -1139,7 +1140,6 @@ const Game = {
     ctx.translate(t.x, t.y);
     ctx.scale(scale, scale);
     const wob = Math.sin(t.wob) * 0.06;
-    // flippers
     ctx.fillStyle = '#A5D6A7';
     ctx.strokeStyle = '#558B2F';
     ctx.lineWidth = 2.5;
@@ -1157,14 +1157,12 @@ const Game = {
       ctx.fill(); ctx.stroke();
       ctx.restore();
     }
-    // shell
     ctx.fillStyle = t.color;
     ctx.strokeStyle = '#8D6E63';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(0, 0, 13, 10, 0, 0, 6.283);
     ctx.fill(); ctx.stroke();
-    // shell pattern
     ctx.strokeStyle = 'rgba(141,110,99,0.5)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -1172,14 +1170,12 @@ const Game = {
     ctx.moveTo(3, -9); ctx.lineTo(3, 9);
     ctx.moveTo(-11, 0); ctx.lineTo(11, 0);
     ctx.stroke();
-    // head
     ctx.fillStyle = '#C5E1A5';
     ctx.strokeStyle = '#558B2F';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.arc(14, 0, 5.5, 0, 6.283);
     ctx.fill(); ctx.stroke();
-    // eye
     ctx.fillStyle = '#37474F';
     ctx.beginPath();
     ctx.arc(15.5, -1.5, 1.4, 0, 6.283);
@@ -1188,12 +1184,11 @@ const Game = {
   },
 
   draw(ctx) {
-    const api = this.api, U = api.util;
+    const api = this.api;
     const g = ctx;
     if (!g) return;
     const W = this.W, H = this.H;
 
-    // background
     const bg = g.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, '#E0F7FA');
     bg.addColorStop(0.6, '#B2EBF2');
@@ -1201,7 +1196,6 @@ const Game = {
     g.fillStyle = bg;
     g.fillRect(0, 0, W, H);
 
-    // caustics
     g.save();
     g.globalAlpha = 0.12;
     g.strokeStyle = '#FFFFFF';
@@ -1215,7 +1209,6 @@ const Game = {
     }
     g.restore();
 
-    // light rays
     g.save();
     g.globalAlpha = 0.08;
     g.fillStyle = '#FFFFFF';
@@ -1231,7 +1224,6 @@ const Game = {
     }
     g.restore();
 
-    // seafloor
     g.fillStyle = '#FFE0B2';
     g.beginPath();
     g.moveTo(0, H);
@@ -1246,7 +1238,6 @@ const Game = {
     g.lineWidth = 2;
     g.stroke();
 
-    // weeds
     for (const w of this.weeds) {
       const sw = Math.sin(this.T * 1.2 + w.ph) * 6;
       g.strokeStyle = '#A5D6A7';
@@ -1258,7 +1249,6 @@ const Game = {
       g.stroke();
     }
 
-    // bubbles
     g.save();
     g.globalAlpha = 0.35;
     g.strokeStyle = '#FFFFFF';
@@ -1270,7 +1260,6 @@ const Game = {
     }
     g.restore();
 
-    // pass glow (right edge)
     if (this.passGlow > 0 || this.state === 'play') {
       const pg = g.createLinearGradient(W - 40, 0, W, 0);
       pg.addColorStop(0, 'rgba(178,235,242,0)');
@@ -1279,7 +1268,6 @@ const Game = {
       g.fillRect(W - 40, 0, 40, H);
     }
 
-    // rocks (bottom/top)
     for (const r of this.rockB) {
       const ry = r.y < 180 ? r.y + r.r : r.y - r.r;
       g.fillStyle = '#B0BEC5';
@@ -1299,7 +1287,6 @@ const Game = {
       }
       g.closePath();
       g.fill(); g.stroke();
-      // spikes
       g.fillStyle = '#90A4AE';
       for (let i = -1; i <= 1; i++) {
         const sx = r.x + i * r.r * 0.4;
@@ -1313,7 +1300,7 @@ const Game = {
         g.fill();
       }
     }
-    // rocks (line)
+
     for (const r of this.rockL) {
       g.fillStyle = '#B0BEC5';
       g.strokeStyle = '#78909C';
@@ -1336,7 +1323,6 @@ const Game = {
       g.fill();
     }
 
-    // fish
     for (const f of this.fish) {
       g.save();
       g.translate(f.x, f.y);
@@ -1345,18 +1331,15 @@ const Game = {
       g.fillStyle = '#F8BBD0';
       g.strokeStyle = '#EC407A';
       g.lineWidth = 2.5;
-      // body
       g.beginPath();
       g.ellipse(0, 0, f.r, f.r * 0.7, 0, 0, 6.283);
       g.fill(); g.stroke();
-      // tail
       g.beginPath();
       g.moveTo(-f.r, 0);
       g.lineTo(-f.r - 7, -5);
       g.lineTo(-f.r - 7, 5);
       g.closePath();
       g.fill(); g.stroke();
-      // spikes
       g.fillStyle = '#EC407A';
       for (let i = -1; i <= 1; i++) {
         g.beginPath();
@@ -1366,7 +1349,6 @@ const Game = {
         g.closePath();
         g.fill();
       }
-      // eye
       g.fillStyle = '#37474F';
       g.beginPath();
       g.arc(f.r * 0.4, -1.5, 1.6, 0, 6.283);
@@ -1374,7 +1356,6 @@ const Game = {
       g.restore();
     }
 
-    // algae
     for (const a of this.algae) {
       const pulse = 1 + Math.sin(this.T * 3 + a.ph) * 0.15;
       g.save();
@@ -1390,12 +1371,10 @@ const Game = {
       g.beginPath();
       g.arc(a.x, a.y, a.r * pulse, 0, 6.283);
       g.fill(); g.stroke();
-      // inner glow
       g.fillStyle = 'rgba(255,255,255,0.7)';
       g.beginPath();
       g.arc(a.x - 3, a.y - 3, a.r * 0.35, 0, 6.283);
       g.fill();
-      // sparkles
       const sp = (this.T * 2 + a.ph) % 1;
       if (sp < 0.5) {
         g.save();
@@ -1412,7 +1391,6 @@ const Game = {
       }
     }
 
-    // prediction lines
     if (this.state === 'play' && (this.drag || this.kbActive)) {
       const cols = ['#FFF176', '#FFAB91'];
       const primaryIdx = this.drag ? this.drag.side : this.kb.side;
@@ -1430,7 +1408,6 @@ const Game = {
         for (const p of pts) g.lineTo(p.x, p.y);
         g.stroke();
         g.setLineDash([]);
-        // end marker
         const last = pts[pts.length - 1];
         if (last && last.end) {
           g.fillStyle = cols[i];
@@ -1441,7 +1418,6 @@ const Game = {
         }
         g.restore();
       }
-      // power bar
       const pv = this.drag ? this.launchVel(this.drag.side).len : this.kb.pow;
       g.save();
       g.fillStyle = 'rgba(255,255,255,0.5)';
@@ -1457,7 +1433,6 @@ const Game = {
       g.restore();
     }
 
-    // drag indicator
     if (this.drag) {
       const t = this.turtles[this.drag.side];
       const len = Math.hypot(this.drag.vx, this.drag.vy);
@@ -1482,7 +1457,6 @@ const Game = {
       }
     }
 
-    // turtles
     for (let i = 0; i < 2; i++) {
       const t = this.turtles[i];
       if (t.hidden) continue;
@@ -1510,7 +1484,6 @@ const Game = {
       this.drawTurtle(g, t, sc);
     }
 
-    // rings
     for (const r of this.rings) {
       g.save();
       g.globalAlpha = r.life / r.max;
@@ -1522,7 +1495,6 @@ const Game = {
       g.restore();
     }
 
-    // particles
     for (const p of this.parts) {
       g.save();
       g.globalAlpha = Math.max(0, p.life / p.max);
@@ -1533,7 +1505,6 @@ const Game = {
       g.restore();
     }
 
-    // floaters
     for (const f of this.floats) {
       g.save();
       g.globalAlpha = Math.min(1, f.life / f.max * 1.5);
@@ -1547,7 +1518,6 @@ const Game = {
       g.restore();
     }
 
-    // stage banner
     if (this.stageBanner > 0) {
       const a = Math.min(1, this.stageBanner);
       g.save();
@@ -1585,7 +1555,6 @@ const Game = {
     g.fillStyle = '#4DB6AC';
     g.fillText('/ ' + this.GOAAL, 70, 36);
 
-    // score bar
     g.fillStyle = 'rgba(255,255,255,0.4)';
     this.roundRect(g, 110, 14, 90, 8, 4);
     g.fill();
@@ -1594,7 +1563,6 @@ const Game = {
     this.roundRect(g, 111, 15, sw, 6, 3);
     g.fill();
 
-    // stage
     g.fillStyle = 'rgba(255,255,255,0.55)';
     this.roundRect(g, W - 118, 8, 110, 30, 12);
     g.fill();
@@ -1606,7 +1574,6 @@ const Game = {
     g.fillStyle = '#00695C';
     g.fillText('STAGE ' + this.stage + ' / ' + this.maxStage, W - 110, 27);
 
-    // shots
     g.fillStyle = 'rgba(255,255,255,0.55)';
     this.roundRect(g, W - 118, 42, 110, 24, 10);
     g.fill();
@@ -1623,7 +1590,6 @@ const Game = {
       g.fill();
     }
 
-    // hint
     if (this.T < 4 && this.state === 'play' && !this.drag && !this.kbActive) {
       g.save();
       g.globalAlpha = 0.6 + Math.sin(this.T * 3) * 0.2;
@@ -1634,7 +1600,6 @@ const Game = {
       g.restore();
     }
 
-    // end overlay
     if (this.state === 'end') {
       g.save();
       g.fillStyle = 'rgba(224,247,250,0.6)';
@@ -1659,7 +1624,6 @@ const Game = {
       g.restore();
     }
 
-    // white flash
     if (this.whiteFlash > 0) {
       g.save();
       g.globalAlpha = this.whiteFlash * 0.7;
