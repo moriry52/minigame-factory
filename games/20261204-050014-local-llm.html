@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261204-050014-local-llm", "title": "双子ウミガメ：二重軌道", "summary": "横スクロールする海底で、左右に並ぶ2体のウミガメを「同時に」引っぱって飛ばし、制限回数内で光る藻を刈り取る。2体の軌道が交差したり、互いの進路を塞いだりするため、同時に発射するタイミングと角度を計算する海中パズルシューティング。", "rules": ["画面左側に上下2体のウミガメがいる。ドラッグ開始した側のガメが「主軸」となる。", "ドラッグすると、主軸ガメの発射角度と速度が決まる。もう片方のガメは「主軸と逆の角度（上下対称）」で発射される。", "指を離すと、2体のガメが同時に発射される。軌道は独立しているが、ガメ同士は衝突して停止する。", "ガメが「光る藻」に当たると消滅し、スコア+10。同時に2つの藻に当たると+25点のボーナス。", "ガメが「棘の岩」や「敵の魚」に当たると、その1回分が無効化される（ミス）。", "1ステージあたり発射回数は10回。全3ステージで合計スコア300点に到達すればクリア。"], "controls": {"スマホ": "画面の上下どちらかのガメを指でドラッグすると、2体分の予測線（主軸と逆角度）が表示される。指を離すと2体同時に発射。ドラッグの角度と長さが発射方向と速度を決める。", "PC": "マウスで上下のガメのいずれかをドラッグ＆リリースすると、2体同時に発射。矢印キー（上/下）の押下で「主軸」となるガメを切り替え、矢印キー（上/下/左/右）の長押しで角度と威力を調整、AキーまたはBキーで発射（ドラッグなしの調整発射）が可能。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261204-050014-local-llm", "title": "双子ウミガメ：二重軌道", "summary": "横スクロールする海底で、左右に並ぶ2体のウミガメを「同時に」引っぱって飛ばし、制限回数内で光る藻を刈り取る。2体の軌道が交差したり、互いの進路を塞いだりするため、同時に発射するタイミングと角度を計算する海中パズルシューティング。", "rules": ["画面左側に上下2体のウミガメがいる。ドラッグ開始した側のガメが「主軸」となる。", "ドラッグすると、主軸ガメの発射角度と速度が決まる。もう片方のガメは「主軸と逆の角度（上下対称）」で発射される。", "指を離すと、2体のガメが同時に発射される。軌道は独立しているが、ガメ同士は衝突して停止する。", "ガメが「光る藻」に当たると消滅し、スコア+10。", "1回の発射で両方のガメがそれぞれ藻に当たると、追加で+25点のボーナスが加算される（合計+45点）。", "ガメが「棘の岩」や「敵の魚」に当たると、その1回分が無効化される（ミス）。"], "controls": {"スマホ": "画面の上下どちらかのガメを指でドラッグ（指を置いたまま動かす）すると、2体分の予測線（主軸と逆角度）が表示される。指を離すと2体同時に発射。ドラッグの角度と長さが発射方向と速度を決める。", "PC": "マウスで上下のガメのいずれかをドラッグ＆リリースすると、2体同時に発射。矢印キー（上/下）の押下で「主軸」となるガメを切り替え、矢印キー（上/下/左/右）の長押しで角度と威力を調整。矢印キーを長押ししている間にAキーまたはBキーを押すと発射可能（矢印キーを離した状態ではA/Bキーで発射できない）。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -1039,28 +1039,46 @@ const Game = {
     }
 
     // pointer
-    if (inp.pressed) {
+    const px = (typeof inp.x === 'number' && isFinite(inp.x)) ? inp.x : this.W / 2;
+    const py = (typeof inp.y === 'number' && isFinite(inp.y)) ? inp.y : this.H / 2;
+
+    if (this.drag) {
+      if (inp.down) {
+        // 指の位置変化から相対移動を補正して取得する。
+        // dx/dy が利用できない端末でもドラッグが効くようにする。
+        let dx = (typeof inp.dx === 'number' && isFinite(inp.dx)) ? inp.dx : 0;
+        let dy = (typeof inp.dy === 'number' && isFinite(inp.dy)) ? inp.dy : 0;
+        if (dx === 0 && dy === 0) {
+          dx = px - this.drag.lastX;
+          dy = py - this.drag.lastY;
+        }
+        this.drag.vx += dx;
+        this.drag.vy += dy;
+        this.drag.x = px;
+        this.drag.y = py;
+        this.drag.lastX = px;
+        this.drag.lastY = py;
+        if (Math.hypot(px - this.drag.sx, py - this.drag.sy) > 6) this.drag.moved = true;
+      }
+
+      // 指を離した瞬間に発射する。
+      // 重要: fire() は this.drag を読むため、先に null にすると初速が 0 になる。
+      if (inp.released || !inp.down) {
+        const wasDrag = this.drag.moved;
+        if (wasDrag) this.fire();
+        this.drag = null;
+      }
+    } else if (inp.down || inp.pressed) {
       this.drag = {
-        x: inp.x, y: inp.y,
-        sx: inp.x, sy: inp.y,
+        x: px, y: py,
+        sx: px, sy: py,
+        lastX: px, lastY: py,
         vx: 0, vy: 0,
-        side: inp.y < 180 ? 0 : 1,
+        side: py < this.H / 2 ? 0 : 1,
         moved: false
       };
       this.primary = this.drag.side;
       api.sound.tone(300, 0.05, 'sine', 0.1, 420);
-    }
-    if (this.drag && inp.down) {
-      this.drag.vx += inp.dx;
-      this.drag.vy += inp.dy;
-      this.drag.x = inp.x;
-      this.drag.y = inp.y;
-      if (Math.hypot(this.drag.x - this.drag.sx, this.drag.y - this.drag.sy) > 6) this.drag.moved = true;
-    }
-    if (this.drag && inp.released) {
-      const wasDrag = this.drag.moved;
-      this.drag = null;
-      if (wasDrag) this.fire();
     }
 
     // flight physics
