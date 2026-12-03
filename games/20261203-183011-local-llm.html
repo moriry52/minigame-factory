@@ -1,0 +1,1336 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ドット反転よんもく</title>
+<link rel="icon" type="image/png" href="../favicon-96x96.png?v=6065284c" sizes="96x96" />
+<link rel="icon" type="image/svg+xml" href="../favicon.svg?v=6065284c" />
+<link rel="shortcut icon" href="../favicon.ico?v=6065284c" />
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png?v=6065284c" />
+<link rel="manifest" href="../site.webmanifest?v=6065284c" />
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
+  font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:none}
+#screen{display:block;background:#000;touch-action:none;image-rendering:auto}
+#hud{position:absolute;left:0;right:0;top:6px;text-align:center;font-size:14px;font-weight:700;
+  text-shadow:0 1px 3px #000;pointer-events:none}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:rgba(5,6,12,.72);backdrop-filter:blur(2px);touch-action:none}
+#overlay.hidden{display:none}
+.panel{width:min(92%,420px);max-height:92%;overflow:auto;background:#151a2b;border:1px solid #2c3554;
+  border-radius:16px;padding:20px 18px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.panel h1{font-size:24px;margin-bottom:8px;letter-spacing:.02em}
+.panel h2{font-size:20px;margin-bottom:8px}
+.panel p{font-size:14px;line-height:1.6;color:#c9d0ea}
+.panel .box{margin:12px 0;padding:10px 12px;background:#0e1220;border-radius:10px;text-align:left}
+.panel .box b{display:block;font-size:12px;color:#8fa0d8;margin-bottom:4px}
+.panel ul{padding-left:1.2em;font-size:13px;line-height:1.6;color:#c9d0ea}
+.panel .score{font-size:40px;font-weight:800;margin:6px 0}
+.panel .best{font-size:13px;color:#8fa0d8}
+.btn{display:inline-block;margin:10px 6px 0;padding:12px 22px;border-radius:999px;border:0;
+  background:#5b7cff;color:#fff;font-size:16px;font-weight:700;cursor:pointer;text-decoration:none}
+.btn.sub{background:#2c3554}
+.blink{animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.35}}
+#pad{display:none;height:190px;flex:none;position:relative;touch-action:none}
+#pad.show{display:block}
+.pbtn{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;
+  background:rgba(120,140,220,.18);border:2px solid rgba(160,180,255,.35);color:#dfe6ff;
+  font-weight:800;font-size:18px;touch-action:none}
+.pbtn.on{background:rgba(120,150,255,.55)}
+.pbtn.dir{border-radius:14px;width:58px;height:58px;font-size:20px}
+.pbtn.act{width:78px;height:78px;font-size:15px;text-align:center;line-height:1.1;padding:4px}
+#stage.vpadOn{align-items:flex-start}
+#vpad{position:absolute;inset:0;touch-action:none}
+#vpad .vbase{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.6);background:rgba(30,40,80,.25);box-shadow:0 0 0 1px rgba(0,0,0,.25);pointer-events:none}
+#vpad .vbase.idle{opacity:.45}
+#vpad .vknob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;
+  background:rgba(255,255,255,.7);box-shadow:0 2px 8px rgba(0,0,0,.4);pointer-events:none}
+#vpad .vbtn{position:absolute;width:82px;height:82px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:rgba(30,40,80,.32);border:2px solid rgba(255,255,255,.65);color:#fff;font-weight:800;font-size:15px;line-height:1.1;
+  text-align:center;padding:4px;text-shadow:0 1px 3px #000;box-shadow:0 0 0 1px rgba(0,0,0,.25);pointer-events:none}
+#vpad .vbtn.b1{right:18px;bottom:28px}
+#vpad .vbtn.b2{right:112px;bottom:78px;width:70px;height:70px;font-size:14px}
+#vpad .vbtn.on{background:rgba(255,255,255,.5);color:#123}
+.panel .guide{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:4px 0 6px}
+.panel .gi{display:flex;flex-direction:column;align-items:center;font-size:12px;color:#dfe6ff;max-width:170px}
+.panel .gi span{margin-top:2px;text-align:center;line-height:1.35}
+#topbar{flex:none;height:38px;display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:0 8px}
+#topbar a,#topbar button{background:rgba(20,24,40,.7);border:1px solid #2c3554;color:#cfd7f5;font-size:13px;
+  padding:6px 10px;border-radius:999px;text-decoration:none;cursor:pointer}
+</style>
+
+</head>
+<body>
+<div id="app">
+<div id="topbar">
+    <button id="muteBtn" type="button" aria-label="音のオン・オフ">🔊</button>
+    <button id="pauseBtn" type="button" aria-label="一時停止">⏸</button>
+    <a href="../index.html">一覧</a>
+  </div>
+  <div id="stage">
+    <canvas id="screen"></canvas>
+    <div id="hud"></div>
+    <div id="overlay"></div>
+  </div>
+  <div id="pad"></div>
+</div>
+<script type="application/json" id="meta">{"id": "20261203-183011-local-llm", "title": "ドット反転よんもく", "summary": "1手ごとに下からせり上がる盤面でCPUと競う4目並べ！上下スワイプの重力反転で全駒を崩落させ、大連鎖と相手の駒の押し出し消滅を狙う3分間スコアアタック。", "rules": ["幅7列×高さ10行の盤面。列をタップして自分の駒を落とし、縦・横・斜めに4つ揃えると消滅して得点が入る。", "上下スワイプを行うと『重力反転』が発動。盤面全体の駒が反対側へ一斉に滑落し、新たな4目並びがあれば連鎖消滅する。", "自分またはCPUが1手（投下または反転）指すごとに、盤面が下から1段せり上がり、最上段（デンジャーライン）を越えた駒は粉砕消滅する。", "CPUもプレイヤーも、駒を消去できずに最上段から溢れさせると1駒につき大減点ペナルティを受ける。", "制限時間3分間で、CPUの妨害をかわしながら四目消去と連鎖を繰り返し、ハイスコアを目指す。"], "controls": {"スマホ": "列をタップして駒を投下。画面を上下にスワイプして重力反転（どちらも1手消費）。", "PC": "列をクリックして駒を投下。上下矢印キーで重力反転（どちらも1手消費）。"}, "cfg": {"mode": "2d", "w": 360, "h": 640, "scheme": "タップ/スワイプ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script >
+"use strict";
+// ============================================================
+// ミニゲーム共通ランタイム（入力・画面サイズ・音・タイトル/結果画面）
+// ゲーム側は `const Game = { init(api), update(dt), draw(ctx) }` を定義するだけ。
+// ============================================================
+const META = JSON.parse(document.getElementById("meta").textContent);
+const CFG = META.cfg;                       // { mode:'2d'|'3d', w, h, scheme, buttons:[{key,label}] }
+// 画面まわりの設定（無い＝以前に作ったゲームなので、以前と同じ動き）
+const UI = Object.assign({ pad: "classic", guide: false, bg: "dark" }, META.ui || {});
+const IS_TOUCH = (window.matchMedia && matchMedia("(pointer: coarse)").matches) || ("ontouchstart" in window);
+const __G = (window.__GAME__ = { state: "boot", frame: 0, score: 0, errors: [], startedAt: 0, endedAt: 0, plays: 0 });
+window.addEventListener("error", (e) => __G.errors.push(String(e.message || e)));
+window.addEventListener("unhandledrejection", (e) => __G.errors.push(String(e.reason)));
+
+const $ = (id) => document.getElementById(id);
+const stage = $("stage"), canvas = $("screen"), overlay = $("overlay"), hudEl = $("hud"), padEl = $("pad");
+
+// ---------------- ユーティリティ ----------------
+const U = {
+  rand: (a = 0, b = 1) => a + Math.random() * (b - a),
+  randInt: (a, b) => Math.floor(a + Math.random() * (b - a + 1)),
+  choice: (arr) => arr[Math.floor(Math.random() * arr.length)],
+  clamp: (v, a, b) => (v < a ? a : v > b ? b : v),
+  lerp: (a, b, t) => a + (b - a) * t,
+  dist: (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1),
+  angle: (x1, y1, x2, y2) => Math.atan2(y2 - y1, x2 - x1),
+  rectHit: (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y,
+  circleHit: (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < (a.r + b.r) ** 2,
+  hsl: (h, s = 80, l = 60, a = 1) => `hsla(${h},${s}%,${l}%,${a})`,
+};
+
+// ---------------- 入力 ----------------
+// 押しっぱなし: left/right/up/down/a/b   押した瞬間: leftPressed ... aPressed/bPressed
+// pointer: {x,y,nx,ny,down,pressed,released,dx,dy}  (x,y はゲーム座標, nx,ny は -1..1)
+// swipe: 'left'|'right'|'up'|'down'|null （このフレームでスワイプがあった時だけ）
+// tap: このフレームで短いタップ/クリックがあったら true（pointer.x,y がその位置）
+const DIRS = ["left", "right", "up", "down"];
+const KEYMAP = {
+  ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
+  ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
+  KeyZ: "a", Space: "a", Enter: "a", KeyJ: "a", KeyX: "b", ShiftLeft: "b", ShiftRight: "b", KeyK: "b",
+};
+const Input = {
+  left: false, right: false, up: false, down: false, a: false, b: false,
+  leftPressed: false, rightPressed: false, upPressed: false, downPressed: false, aPressed: false, bPressed: false,
+  pointer: { x: 0, y: 0, nx: 0, ny: 0, down: false, pressed: false, released: false, dx: 0, dy: 0 },
+  swipe: null, tap: false, stick: { x: 0, y: 0 },
+  _key: {}, _pad: {}, _stick: null, _one: false, _prev: {}, _pulse: {}, _ptrPressed: false, _ptrReleased: false,
+  _dx: 0, _dy: 0, _swipe: null, _tap: false, _ignoreUntilUp: false,
+  _begin() {
+    for (const k of [...DIRS, "a", "b"]) {
+      const held = !!(this._key[k] || this._pad[k] || (k === "a" && this._one));
+      const pulse = !!this._pulse[k];
+      this[k] = held || pulse;
+      this[k + "Pressed"] = (held && !this._prev[k]) || pulse;
+      this._prev[k] = held;
+    }
+    this._pulse = {};
+    // stick: 仮想パッドのスティックの傾き（-1..1）。使っていないときは方向の押しっぱなしから作る
+    if (this._stick) { this.stick.x = this._stick.x; this.stick.y = this._stick.y; }
+    else {
+      let sx = (this.right ? 1 : 0) - (this.left ? 1 : 0), sy = (this.down ? 1 : 0) - (this.up ? 1 : 0);
+      if (sx && sy) { sx *= Math.SQRT1_2; sy *= Math.SQRT1_2; }
+      this.stick.x = sx; this.stick.y = sy;
+    }
+    const p = this.pointer;
+    p.pressed = this._ptrPressed; p.released = this._ptrReleased; p.dx = this._dx; p.dy = this._dy;
+    this.swipe = this._swipe; this.tap = this._tap;
+    this._ptrPressed = this._ptrReleased = false; this._dx = this._dy = 0; this._swipe = null; this._tap = false;
+  },
+  _clear() {
+    this._key = {}; this._pad = {}; this._stick = null; this.stick.x = this.stick.y = 0; this._one = false; this._pulse = {};
+    this._ptrPressed = this._ptrReleased = false; this._dx = this._dy = 0; this._swipe = null; this._tap = false;
+    this.pointer.down = false;
+    for (const k of [...DIRS, "a", "b"]) this._prev[k] = false;
+    this._ignoreUntilUp = true;
+    if (typeof __vpad !== "undefined" && __vpad) __vpad.reset();
+  },
+};
+
+window.addEventListener("keydown", (e) => {
+  if (e.code === "KeyP" || e.code === "Escape") { togglePause(); e.preventDefault(); return; }
+  if (e.code === "KeyM") { Sound.toggle(); return; }
+  const k = KEYMAP[e.code];
+  if (!k) return;
+  e.preventDefault();
+  Sound.unlock();
+  if (__G.state === "title" || __G.state === "over" || __G.state === "clear") {
+    if (k === "a" && !e.repeat && (__G.state === "title" || performance.now() - __G.endedAt > 700)) startGame();
+    return;
+  }
+  if (__G.paused) { if (k === "a" && !e.repeat) togglePause(false); return; }
+  Input._key[k] = true;
+});
+window.addEventListener("keyup", (e) => { const k = KEYMAP[e.code]; if (k) Input._key[k] = false; });
+window.addEventListener("blur", () => { Input._key = {}; });
+
+// ステージ上のポインタ（タッチ・マウス共通）
+let __viewRect = { left: 0, top: 0, width: 1, height: 1 };
+let __ptrStart = null;
+function __toGame(ev) {
+  const r = __viewRect;
+  const u = (ev.clientX - r.left) / r.width, v = (ev.clientY - r.top) / r.height;
+  return { x: u * __G.W, y: v * __G.H, nx: u * 2 - 1, ny: -(v * 2 - 1) };
+}
+let __activePtr = null;
+stage.addEventListener("pointerdown", (ev) => {
+  Sound.unlock();
+  if (__G.state !== "playing" || __G.paused) return;
+  if (__activePtr !== null && __activePtr !== ev.pointerId) return;
+  __activePtr = ev.pointerId;
+  try { stage.setPointerCapture(ev.pointerId); } catch (_) {}
+  Input._ignoreUntilUp = false;
+  const g = __toGame(ev);
+  Object.assign(Input.pointer, g, { down: true });
+  Input._ptrPressed = true;
+  __ptrStart = { x: ev.clientX, y: ev.clientY, t: performance.now(), gx: g.x, gy: g.y };
+  if (CFG.scheme === "ワンボタン") Input._one = true;
+  ev.preventDefault();
+});
+stage.addEventListener("pointermove", (ev) => {
+  if (ev.pointerId !== __activePtr) {
+    if (ev.pointerType === "mouse" && __activePtr === null) Object.assign(Input.pointer, __toGame(ev));
+    return;
+  }
+  const g = __toGame(ev);
+  Input._dx += g.x - Input.pointer.x; Input._dy += g.y - Input.pointer.y;
+  Object.assign(Input.pointer, g);
+});
+function __ptrEnd(ev) {
+  if (ev.pointerId !== __activePtr) return;
+  __activePtr = null;
+  Input.pointer.down = false;
+  Input._ptrReleased = true;
+  Input._one = false;
+  if (__ptrStart) {
+    const dx = ev.clientX - __ptrStart.x, dy = ev.clientY - __ptrStart.y;
+    const d = Math.hypot(dx, dy), dt = performance.now() - __ptrStart.t;
+    if (d > 28 && dt < 600) {
+      const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+      Input._swipe = dir;
+      if (CFG.scheme === "タップ/スワイプ") Input._pulse[dir] = true;
+    } else if (d <= 28 && dt < 500) {
+      Input._tap = true;
+      Input.pointer.x = __ptrStart.gx; Input.pointer.y = __ptrStart.gy;
+    }
+  }
+  __ptrStart = null;
+}
+stage.addEventListener("pointerup", __ptrEnd);
+stage.addEventListener("pointercancel", __ptrEnd);
+stage.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+document.addEventListener("gesturestart", (e) => e.preventDefault());
+document.addEventListener("dblclick", (e) => e.preventDefault());
+
+// 仮想パッド（タッチ端末 かつ 操作=仮想パッド のときだけ表示）
+function __buildPad() {
+  if (!(IS_TOUCH && CFG.scheme === "仮想パッド")) return;
+  if (UI.pad === "floating") return __buildFloatPad();
+  padEl.classList.add("show");
+  const dirs = [["up", "▲", 66, 14], ["left", "◀", 8, 72], ["right", "▶", 124, 72], ["down", "▼", 66, 130]];
+  let html = "";
+  for (const [k, s, x, y] of dirs) html += `<div class="pbtn dir" data-btn="${k}" style="left:${x + 10}px;top:${y - 6}px">${s}</div>`;
+  const btns = (CFG.buttons && CFG.buttons.length ? CFG.buttons : [{ key: "A", label: "A" }]).slice(0, 2);
+  btns.forEach((b, i) => {
+    const right = i === 0 ? 18 : 108, top = i === 0 ? 60 : 92;
+    html += `<div class="pbtn act" data-btn="${b.key.toLowerCase()}" style="right:${right}px;top:${top - 20}px">${b.label || b.key}</div>`;
+  });
+  padEl.innerHTML = html;
+  const owner = {};
+  const refresh = () => {
+    const on = {};
+    for (const id in owner) if (owner[id]) on[owner[id]] = true;
+    Input._pad = on;
+    padEl.querySelectorAll(".pbtn").forEach((el) => el.classList.toggle("on", !!on[el.dataset.btn]));
+  };
+  const hit = (ev) => {
+    const el = document.elementFromPoint(ev.clientX, ev.clientY);
+    return el && el.dataset && el.dataset.btn ? el.dataset.btn : null;
+  };
+  padEl.addEventListener("pointerdown", (ev) => {
+    Sound.unlock(); ev.preventDefault();
+    try { padEl.setPointerCapture(ev.pointerId); } catch (_) {}
+    if (__G.state !== "playing") { if (__G.state !== "boot") startGame(); return; }
+    if (__G.paused) { togglePause(false); return; }
+    owner[ev.pointerId] = hit(ev); refresh();
+  });
+  padEl.addEventListener("pointermove", (ev) => { if (ev.pointerId in owner) { owner[ev.pointerId] = hit(ev); refresh(); } });
+  const up = (ev) => { delete owner[ev.pointerId]; refresh(); };
+  padEl.addEventListener("pointerup", up);
+  padEl.addEventListener("pointercancel", up);
+}
+
+// 新しい仮想パッド：画面に半透明で重ねる。左半分のどこに指を置いてもそこがスティックの中心になり、右側はボタン
+let __vpad = null;
+function __buildFloatPad() {
+  stage.classList.add("vpadOn");
+  const vp = document.createElement("div");
+  vp.id = "vpad";
+  const btns = (CFG.buttons && CFG.buttons.length ? CFG.buttons : [{ key: "A", label: "A" }]).slice(0, 2);
+  vp.innerHTML = `<div class="vzone"></div><div class="vbase idle"><div class="vknob"></div></div>` +
+    btns.map((b, i) => `<div class="vbtn ${i ? "b2" : "b1"}" data-btn="${esc(b.key.toLowerCase())}">${esc(b.label || b.key)}</div>`).join("");
+  stage.insertBefore(vp, overlay);
+  const base = vp.querySelector(".vbase"), knob = vp.querySelector(".vknob");
+  const R = 48, DEAD = 0.3;
+  const st = { id: null, bx: 0, by: 0 }, owner = {};
+  const home = () => {
+    const r = vp.getBoundingClientRect();
+    return { x: Math.min(110, r.width * 0.25), y: r.height - Math.min(120, r.height * 0.2) };
+  };
+  const place = (bx, by, kx, ky) => {
+    base.style.left = bx + "px"; base.style.top = by + "px";
+    knob.style.transform = `translate(${kx}px,${ky}px)`;
+  };
+  const rest = () => { const h = home(); place(h.x, h.y, 0, 0); base.classList.add("idle"); };
+  const refresh = () => {
+    const on = {};
+    const sx = Input._stick ? Input._stick.x : 0, sy = Input._stick ? Input._stick.y : 0;
+    if (sx < -DEAD) on.left = true;
+    if (sx > DEAD) on.right = true;
+    if (sy < -DEAD) on.up = true;
+    if (sy > DEAD) on.down = true;
+    for (const id in owner) if (owner[id]) on[owner[id]] = true;
+    Input._pad = on;
+    vp.querySelectorAll(".vbtn").forEach((el) => el.classList.toggle("on", !!on[el.dataset.btn]));
+  };
+  // 右側に触れたら、いちばん近いボタン（多少ずれても押せる）
+  const nearest = (cx, cy) => {
+    let best = null, bd = 1e9;
+    vp.querySelectorAll(".vbtn").forEach((el) => {
+      const r = el.getBoundingClientRect(), d = Math.hypot(cx - (r.left + r.width / 2), cy - (r.top + r.height / 2));
+      if (d < bd) { bd = d; best = el.dataset.btn; }
+    });
+    return best;
+  };
+  const local = (ev) => { const r = vp.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top, w: r.width }; };
+  const moveStick = (x, y) => {
+    let dx = x - st.bx, dy = y - st.by;
+    const len = Math.hypot(dx, dy);
+    if (len > R) { st.bx += dx / len * (len - R); st.by += dy / len * (len - R); dx = x - st.bx; dy = y - st.by; }  // 中心が指についてくる
+    Input._stick = { x: U.clamp(dx / R, -1, 1), y: U.clamp(dy / R, -1, 1) };
+    place(st.bx, st.by, dx, dy);
+  };
+  vp.addEventListener("pointerdown", (ev) => {
+    Sound.unlock(); ev.preventDefault();
+    ev.stopPropagation();   // 下のゲーム画面に指を取られないように
+    if (__G.state !== "playing" || __G.paused) return;
+    try { vp.setPointerCapture(ev.pointerId); } catch (_) {}
+    const p = local(ev);
+    if (p.x < p.w * 0.5 && st.id === null) {
+      st.id = ev.pointerId; st.bx = p.x; st.by = p.y;
+      base.classList.remove("idle");
+      Input._stick = { x: 0, y: 0 };
+      place(p.x, p.y, 0, 0);
+    } else if (p.x >= p.w * 0.5) {
+      owner[ev.pointerId] = nearest(ev.clientX, ev.clientY);
+      if (owner[ev.pointerId]) Input._pulse[owner[ev.pointerId]] = true;   // ごく短いタップでも押したことにする
+    }
+    refresh();
+  });
+  vp.addEventListener("pointermove", (ev) => {
+    if (ev.pointerId === st.id) { const p = local(ev); moveStick(p.x, p.y); refresh(); }
+    else if (ev.pointerId in owner) { owner[ev.pointerId] = nearest(ev.clientX, ev.clientY); refresh(); }
+  });
+  const up = (ev) => {
+    if (ev.pointerId === st.id) { st.id = null; Input._stick = null; rest(); }
+    delete owner[ev.pointerId];
+    refresh();
+  };
+  vp.addEventListener("pointerup", up);
+  vp.addEventListener("pointercancel", up);
+  window.addEventListener("resize", () => setTimeout(() => { if (st.id === null) rest(); }, 60));
+  __vpad = { vp, home, reset: () => { st.id = null; for (const k in owner) delete owner[k]; rest(); refresh(); } };
+  rest();
+}
+// 自動テスト用：仮想パッドの各方向・ボタンを押すときの、指を置く位置（x, y）とずらす先（mx, my）
+__G.padPoints = function () {
+  const pt = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  if (__vpad) {
+    const r = __vpad.vp.getBoundingClientRect(), h = __vpad.home(), x = r.left + h.x, y = r.top + h.y, d = 40;
+    const out = [["left", -d, 0], ["right", d, 0], ["up", 0, -d], ["down", 0, d]].map(([k, dx, dy]) => ({ k, x, y, mx: x + dx, my: y + dy }));
+    __vpad.vp.querySelectorAll(".vbtn").forEach((el) => { const p = pt(el); out.push({ k: el.dataset.btn, x: p.x, y: p.y, mx: p.x, my: p.y }); });
+    return out;
+  }
+  return [...document.querySelectorAll("#pad .pbtn")].map((el) => { const p = pt(el); return { k: el.dataset.btn, x: p.x, y: p.y, mx: p.x, my: p.y }; });
+};
+
+// ---------------- 音（Web Audio で合成。外部ファイル不要） ----------------
+const Sound = {
+  ctx: null, muted: false,
+  unlock() {
+    if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return; }
+    try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { this.ctx = null; }
+  },
+  toggle() {
+    this.muted = !this.muted;
+    $("muteBtn").textContent = this.muted ? "🔇" : "🔊";
+    try { localStorage.setItem("mgf:mute", this.muted ? "1" : "0"); } catch (_) {}
+  },
+  // tone(周波数Hz, 長さ秒, 波形, 音量0-1, 終わりの周波数)
+  tone(freq = 440, dur = 0.1, type = "square", vol = 0.15, slideTo = null) {
+    if (!this.ctx || this.muted) return;
+    try {
+      const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+    } catch (_) {}
+  },
+  noise(dur = 0.2, vol = 0.2) {
+    if (!this.ctx || this.muted) return;
+    try {
+      const n = Math.floor(this.ctx.sampleRate * dur), buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
+      const d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); g.gain.value = vol;
+      s.buffer = buf; s.connect(g).connect(this.ctx.destination); s.start();
+    } catch (_) {}
+  },
+  // 用意済みの効果音: shot hit explode jump coin powerup hurt select clear over
+  play(name) {
+    const P = {
+      shot: () => this.tone(880, 0.07, "square", 0.08, 440),
+      hit: () => this.tone(220, 0.08, "square", 0.12, 110),
+      explode: () => this.noise(0.35, 0.25),
+      jump: () => this.tone(300, 0.15, "triangle", 0.18, 700),
+      coin: () => { this.tone(988, 0.06, "square", 0.1); setTimeout(() => this.tone(1319, 0.12, "square", 0.1), 60); },
+      powerup: () => this.tone(400, 0.3, "triangle", 0.18, 1200),
+      hurt: () => this.tone(200, 0.25, "sawtooth", 0.15, 60),
+      select: () => this.tone(660, 0.05, "square", 0.08),
+      clear: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.tone(f, 0.18, "triangle", 0.18), i * 110)),
+      over: () => [392, 330, 262].forEach((f, i) => setTimeout(() => this.tone(f, 0.25, "triangle", 0.18), i * 180)),
+    };
+    (P[name] || P.select)();
+  },
+};
+try { if (localStorage.getItem("mgf:mute") === "1") Sound.toggle(); } catch (_) {}
+
+// ---------------- 画面サイズ ----------------
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+let ctx2d = null, R3 = null;
+function __layout() {
+  const sw = stage.clientWidth, sh = stage.clientHeight;
+  if (CFG.mode === "3d") {
+    const ar = CFG.w / CFG.h;
+    let w = sw, h = sw / ar;
+    if (h > sh) { h = sh; w = sh * ar; }
+    canvas.style.width = w + "px"; canvas.style.height = h + "px";
+    __G.W = CFG.w; __G.H = CFG.h;
+    if (R3) { R3.renderer.setSize(w, h, false); if (api.camera && api.camera.isPerspectiveCamera) { api.camera.aspect = ar; api.camera.updateProjectionMatrix(); } }
+  } else {
+    const s = Math.min(sw / CFG.w, sh / CFG.h);
+    canvas.style.width = CFG.w * s + "px"; canvas.style.height = CFG.h * s + "px";
+    canvas.width = Math.round(CFG.w * s * DPR); canvas.height = Math.round(CFG.h * s * DPR);
+    __G.W = CFG.w; __G.H = CFG.h;
+    if (ctx2d) { ctx2d.setTransform(canvas.width / CFG.w, 0, 0, canvas.height / CFG.h, 0, 0); ctx2d.imageSmoothingEnabled = true; }
+  }
+  __viewRect = canvas.getBoundingClientRect();
+}
+window.addEventListener("resize", () => setTimeout(__layout, 50));
+window.addEventListener("orientationchange", () => setTimeout(__layout, 200));
+
+// ---------------- ゲームに渡す api ----------------
+const api = {
+  W: CFG.w, H: CFG.h, input: Input, sound: Sound, util: U, isTouch: IS_TOUCH,
+  ctx: null,                               // 2D: CanvasRenderingContext2D
+  THREE: null, scene: null, camera: null, renderer: null,   // 3D のみ
+  time: 0,                                 // プレイ開始からの秒数
+  get score() { return __G.score; },
+  setScore(n) { __G.score = Math.floor(n) || 0; },
+  addScore(n) { __G.score = Math.floor(__G.score + n) || 0; },
+  gameOver() { __endGame("over"); },
+  clear() { __endGame("clear"); },
+  hud(text) { hudEl.textContent = text == null ? "" : String(text); },
+};
+
+// ---------------- 画面（タイトル / 結果 / 一時停止） ----------------
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function __best() { try { return +localStorage.getItem("mgf:best:" + META.id) || 0; } catch (_) { return 0; } }
+function __saveBest(s) { try { if (s > __best()) localStorage.setItem("mgf:best:" + META.id, s); } catch (_) {} }
+const START_HINT = IS_TOUCH ? "画面をタップしてスタート" : "クリック / スペースキーでスタート";
+
+// タイトル画面の、図つきの操作案内（操作タイプごと）
+const __FINGER = `<circle cx="0" cy="0" r="9" fill="#ffd27a" stroke="#7a5200" stroke-width="2"/>`;
+function __guideHtml() {
+  const sc = CFG.scheme, svg = (body) => `<svg viewBox="0 0 120 70" width="120" height="70" aria-hidden="true">${body}</svg>`;
+  const scr = `<rect x="3" y="3" width="114" height="64" rx="8" fill="#1d2440" stroke="#4a5785" stroke-width="2"/>`;
+  let items = [];
+  if (!IS_TOUCH) {
+    const key = (x, y, t, w = 22) => `<rect x="${x}" y="${y}" width="${w}" height="20" rx="4" fill="#26304f" stroke="#8fa0d8"/><text x="${x + w / 2}" y="${y + 14}" font-size="11" fill="#eef" text-anchor="middle">${t}</text>`;
+    if (sc === "ワンボタン") items = [[svg(key(30, 25, "スペース", 60)), "スペース / クリック"]];
+    else if (sc === "ドラッグ") items = [[svg(scr + `<path d="M30 50 C50 20 70 50 90 22" stroke="#9fd" stroke-width="3" fill="none" stroke-dasharray="5 4"/>` + `<g transform="translate(90 22)">${__FINGER}</g>`), "押したまま動かす（ドラッグ）"], [svg(key(49, 8, "▲") + key(25, 32, "◀") + key(49, 32, "▼") + key(73, 32, "▶")), "矢印キーでも動く"]];
+    else if (sc === "タップ/スワイプ") items = [[svg(key(49, 8, "▲") + key(25, 32, "◀") + key(49, 32, "▼") + key(73, 32, "▶")), "矢印キー＝払う方向"], [svg(scr + `<g transform="translate(60 35)">${__FINGER}</g>`), "クリック＝タップ"]];
+    else items = [[svg(key(26, 8, "▲") + key(2, 32, "◀") + key(26, 32, "▼") + key(50, 32, "▶") + key(86, 14, "Z") + key(86, 40, "X")), "矢印キーで移動・Z / X でボタン"]];
+  } else if (sc === "ワンボタン") {
+    items = [[svg(scr + `<circle cx="60" cy="35" r="16" fill="none" stroke="#9fd" stroke-width="2"><animate attributeName="r" values="10;22;10" dur="1.2s" repeatCount="indefinite"/></circle><g transform="translate(60 35)">${__FINGER}</g>`), "画面のどこでも タップ／長押し"]];
+  } else if (sc === "ドラッグ") {
+    items = [[svg(scr + `<path d="M25 52 C45 18 75 54 95 22" stroke="#9fd" stroke-width="3" fill="none" stroke-dasharray="5 4"/><g>${__FINGER}<animateMotion dur="2s" repeatCount="indefinite" path="M25 52 C45 18 75 54 95 22"/></g>`), "指を置いたまま 動かす（ドラッグ）"]];
+  } else if (sc === "タップ/スワイプ") {
+    items = [[svg(scr + `<circle cx="60" cy="35" r="14" fill="none" stroke="#9fd" stroke-width="2"/><g transform="translate(60 35)">${__FINGER}</g>`), "タップ＝軽く触る"],
+             [svg(scr + `<path d="M28 35 H88" stroke="#9fd" stroke-width="4"/><path d="M86 28 L99 35 L86 42 z" fill="#9fd"/><g>${__FINGER}<animateMotion dur="1.1s" repeatCount="indefinite" keyTimes="0;0.4;1" keyPoints="0;1;1" path="M24 35 H68"/></g>`), "スワイプ＝さっと払う（1回で1回動く）"]];
+  } else {
+    const fl = UI.pad === "floating";
+    items = [[svg(scr + (fl ? `<line x1="60" y1="4" x2="60" y2="66" stroke="#4a5785" stroke-dasharray="3 3"/><circle cx="32" cy="38" r="16" fill="none" stroke="#9fd" stroke-width="2"/><g transform="translate(40 34)">${__FINGER}</g><circle cx="94" cy="46" r="11" fill="#2b3a70" stroke="#cfe" stroke-width="2"/><text x="94" y="50" font-size="10" fill="#fff" text-anchor="middle">A</text>`
+      : `<text x="30" y="44" font-size="22" fill="#9fd" text-anchor="middle">✚</text><circle cx="90" cy="38" r="11" fill="#2b3a70" stroke="#cfe" stroke-width="2"/><text x="90" y="42" font-size="10" fill="#fff" text-anchor="middle">A</text>`)),
+      fl ? "左半分を指でなぞって移動・右下のボタン" : "下の十字キーで移動・右のボタン"]];
+  }
+  return `<div class="guide">${items.map(([g, t]) => `<div class="gi">${g}<span>${esc(t)}</span></div>`).join("")}</div>`;
+}
+function __showTitle() {
+  const ctl = (META.controls || {})[IS_TOUCH ? "スマホ" : "PC"] || "";
+  const rules = (META.rules || []).map((r) => `<li>${esc(r)}</li>`).join("");
+  overlay.innerHTML = `<div class="panel">
+    <h1>${esc(META.title)}</h1><p>${esc(META.summary)}</p>
+    <div class="box"><b>ルール</b><ul>${rules}</ul></div>
+    <div class="box"><b>操作（${IS_TOUCH ? "スマホ" : "PC"}）</b>${UI.guide ? __guideHtml() : ""}<p>${esc(ctl)}</p></div>
+    ${__best() ? `<p class="best">ベスト: ${__best()}</p>` : ""}
+    <p class="blink" style="margin-top:10px;font-weight:700">${START_HINT}</p></div>`;
+  overlay.classList.remove("hidden");
+  __G.state = "title";
+}
+function __showResult(kind) {
+  const best = __best();
+  overlay.innerHTML = `<div class="panel">
+    <h2>${kind === "clear" ? "クリア！" : "ゲームオーバー"}</h2>
+    <div class="score">${__G.score}</div>
+    <p class="best">ベスト: ${best}</p>
+    <div><button class="btn" id="retryBtn" type="button">もう一度</button>
+    <a class="btn sub" href="../index.html">一覧へ</a></div></div>`;
+  overlay.classList.remove("hidden");
+  $("retryBtn").addEventListener("click", (e) => { e.stopPropagation(); startGame(); });
+}
+overlay.addEventListener("pointerup", (ev) => {
+  if (ev.target.closest && ev.target.closest("a,button")) return;
+  Sound.unlock();
+  if (__G.state === "title") startGame();
+  else if (__G.paused) togglePause(false);
+});
+
+function togglePause(force) {
+  if (__G.state !== "playing") return;
+  const p = typeof force === "boolean" ? force : !__G.paused;
+  __G.paused = p;
+  if (p) {
+    overlay.innerHTML = `<div class="panel"><h2>一時停止中</h2><p class="blink">${IS_TOUCH ? "タップで再開" : "クリック / スペースで再開"}</p></div>`;
+    overlay.classList.remove("hidden");
+    Input._clear();
+  } else {
+    overlay.classList.add("hidden");
+    __last = performance.now();
+  }
+}
+$("pauseBtn").addEventListener("click", (e) => { e.stopPropagation(); togglePause(); });
+$("muteBtn").addEventListener("click", (e) => { e.stopPropagation(); Sound.unlock(); Sound.toggle(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) togglePause(true); });
+
+// ---------------- 進行 ----------------
+let GAME = null, __last = 0;
+function __fail(where, e) {
+  console.error(e);
+  __G.errors.push(`${where}: ${e && e.message ? e.message : e}`);
+  __G.state = "error";
+  overlay.innerHTML = `<div class="panel"><h2>エラーが発生しました</h2><p>${esc(e && e.message ? e.message : e)}</p></div>`;
+  overlay.classList.remove("hidden");
+}
+function __init3D() {
+  if (R3) return;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(DPR);
+  R3 = { renderer };
+  api.THREE = THREE; api.renderer = renderer;
+}
+function startGame() {
+  if (!GAME) return;
+  Input._clear();
+  __G.score = 0; __G.frame = 0; __G.paused = false; __G.plays++;
+  api.time = 0; api.hud("");
+  if (CFG.mode === "3d") {
+    api.scene = new THREE.Scene();
+    api.camera = new THREE.PerspectiveCamera(60, CFG.w / CFG.h, 0.1, 1000);
+    api.camera.position.set(0, 5, 10); api.camera.lookAt(0, 0, 0);
+  }
+  try { GAME.init(api); } catch (e) { return __fail("init", e); }
+  __layout();
+  overlay.classList.add("hidden");
+  __G.state = "playing"; __G.startedAt = performance.now();
+  __last = performance.now();
+}
+function __endGame(kind) {
+  if (__G.state !== "playing") return;
+  __G.state = kind; __G.endedAt = performance.now();
+  __saveBest(__G.score);
+  Sound.play(kind === "clear" ? "clear" : "over");
+  setTimeout(() => __showResult(kind), 500);
+}
+function __frame(now) {
+  requestAnimationFrame(__frame);
+  if (__G.state !== "playing" || __G.paused) {
+    if (CFG.mode === "3d" && R3 && api.scene && api.camera && !__G.noDraw) R3.renderer.render(api.scene, api.camera);
+    return;
+  }
+  const dt = Math.min(0.05, Math.max(0, (now - __last) / 1000));
+  __last = now;
+  api.time += dt;
+  try {
+    Input._begin();
+    GAME.update(dt);
+    if (__G.state === "error") return;
+    if (__G.noDraw) { /* 自動テストで長い時間を早送りするときは描画を省く */ }
+    else if (CFG.mode === "3d") R3.renderer.render(api.scene, api.camera);
+    else if (GAME.draw) { ctx2d.save(); GAME.draw(ctx2d); ctx2d.restore(); }
+    __G.frame++;
+    if (!Number.isFinite(__G.score)) throw new Error("score が数値ではありません");
+  } catch (e) { __fail("update/draw", e); }
+}
+// 自動テスト用：ゲーム内の経過時間（api.time）を進める。時間で出てくるボスや終盤の展開を、すぐ確かめるため。
+// adjust（{"t": 30, "state.timeLeft": -30} など）で、ゲームが自分で数えている時計も一緒に進められる
+__G.warp = function (sec, adjust) {
+  if (__G.state !== "playing") return null;
+  api.time += Math.max(0, +sec || 0);
+  for (const path in adjust || {}) {
+    const [a, b] = path.split(".");
+    const o = b ? GAME[a] : GAME, key = b || a;
+    if (o && typeof o[key] === "number") o[key] += +adjust[path] || 0;
+  }
+  return api.time;
+};
+// 自動テスト用：Game の数値の項目（1 段下のふつうのオブジェクトの中も）を集める。自分で数えている時計を見つけるため
+__G.clockFields = function () {
+  const out = { __time: api.time };
+  if (!GAME) return out;
+  for (const k of Object.keys(GAME).slice(0, 200)) {
+    const v = GAME[k];
+    if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
+    else if (v && typeof v === "object" && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype && v !== api) {
+      for (const k2 of Object.keys(v).slice(0, 40)) {
+        const v2 = v[k2];
+        if (typeof v2 === "number" && Number.isFinite(v2)) out[k + "." + k2] = v2;
+      }
+    }
+  }
+  return out;
+};
+// 自動テスト用：ゲームの状態（Game の変数）を短い文字列に要約する。操作したときとしないときの違いを比べるのに使う
+__G.peek = function () {
+  const seen = new WeakSet(); let n = 0;
+  const walk = (v, d) => {
+    if (++n > 5000 || v === null || v === undefined) return null;
+    const t = typeof v;
+    if (t === "number") return Number.isFinite(v) ? Math.round(v * 1000) / 1000 : String(v);
+    if (t === "string") return v.length > 60 ? v.slice(0, 60) : v;
+    if (t === "boolean") return v;
+    if (t !== "object" || d > 4 || seen.has(v)) return null;
+    seen.add(v);
+    if (v === api || v === Input || v === Sound || v === U || (typeof Node !== "undefined" && v instanceof Node) || ArrayBuffer.isView(v)) return null;
+    if (v.isObject3D) return [walk(v.position, d + 1), walk(v.rotation && { x: v.rotation.x, y: v.rotation.y, z: v.rotation.z }, d + 1), v.visible, v.children ? v.children.length : 0];
+    if (v.isVector2 || v.isVector3) return [v.x, v.y, v.z].map((x) => walk(x, d + 1));
+    if (Array.isArray(v)) return [v.length].concat(v.slice(0, 40).map((x) => walk(x, d + 1)));
+    if (v instanceof Map || v instanceof Set) return [v.size];
+    const o = {};
+    for (const k of Object.keys(v).slice(0, 60)) o[k] = walk(v[k], d + 1);
+    return o;
+  };
+  let s;
+  try { s = JSON.stringify(walk(GAME, 0)); } catch (_) { s = ""; }
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(16) + ":" + s.length;
+};
+function __boot(game) {
+  GAME = game;
+  if (!GAME || typeof GAME.init !== "function" || typeof GAME.update !== "function") {
+    return __fail("boot", new Error("Game オブジェクト（init / update）が定義されていません"));
+  }
+  try {
+    if (CFG.mode === "3d") { __init3D(); }
+    else { ctx2d = canvas.getContext("2d"); api.ctx = ctx2d; }
+  } catch (e) { return __fail("boot", e); }
+  __buildPad();
+  __layout();
+  if (UI.bg === "light") canvas.style.background = "#dfe8f3";
+  if (CFG.mode !== "3d") { ctx2d.fillStyle = UI.bg === "light" ? "#dfe8f3" : "#000"; ctx2d.fillRect(0, 0, CFG.w, CFG.h); }
+  __showTitle();
+  requestAnimationFrame(__frame);
+}
+
+// ===== ここからゲーム固有のコード =====
+const Game = {
+  init(api) {
+    this.api = api;
+    const U = api.util;
+    this.W = api.W; this.H = api.H;
+    this.C = { bg: '#0f380f', dark: '#306230', mid: '#8bac0f', light: '#9bbc0f' };
+    this.COLS = 7; this.ROWS = 10;
+    this.cell = 42;
+    this.bx = Math.floor((this.W - this.COLS * this.cell) / 2);
+    this.by = 92;
+    this.bw = this.COLS * this.cell;
+    this.bh = this.ROWS * this.cell;
+    this.TOTAL = 180;
+    this.timer = this.TOTAL;
+    this.state = 'player';
+    this.turn = 'player';
+    this.gravity = 1;
+    this.grid = [];
+    for (let r = 0; r < this.ROWS; r++) this.grid.push([0, 0, 0, 0, 0, 0, 0, 0, 0].slice(0, this.COLS));
+    this.hoverCol = -1;
+    this.hoverY = 0;
+    this.dropAnim = null;
+    this.slideAnim = null;
+    this.clearCells = null;
+    this.clearT = 0;
+    this.riseAnim = null;
+    this.cpuTimer = 0;
+    this.cpuShown = false;
+    this.cpuCol = -1;
+    this.chain = 0;
+    this.chainLabel = '';
+    this.chainT = 0;
+    this._invFlag = false;
+    this.shake = 0;
+    this.flashT = 0;
+    this.flashCol = 0;
+    this.dangerPulse = 0;
+    this.lastSec = 0;
+    this.done = false;
+    this.particles = [];
+    this.popups = [];
+    this.bgDots = [];
+    for (let i = 0; i < 26; i++) this.bgDots.push({ x: U.rand(0, this.W), y: U.rand(0, this.H), s: U.rand(2, 4), sp: U.rand(6, 16), ph: U.rand(0, 6.28) });
+    this.bgOff = 0;
+  },
+  cellX(c) { return this.bx + c * this.cell + this.cell / 2; },
+  cellY(r) { return this.by + r * this.cell + this.cell / 2; },
+  cellOf(px, py) {
+    const c = Math.floor((px - this.bx) / this.cell);
+    const r = Math.floor((py - this.by) / this.cell);
+    if (c < 0 || c >= this.COLS || r < 0 || r >= this.ROWS) return null;
+    return { c: c, r: r };
+  },
+  dropRow(g, c, grav) {
+    if (grav > 0) {
+      for (let r = this.ROWS - 1; r >= 0; r--) if (g[r][c] === 0) return r;
+    } else {
+      for (let r = 0; r < this.ROWS; r++) if (g[r][c] === 0) return r;
+    }
+    return -1;
+  },
+  compact(g, grav) {
+    const n = [];
+    for (let r = 0; r < this.ROWS; r++) n.push([0, 0, 0, 0, 0, 0, 0, 0, 0].slice(0, this.COLS));
+    for (let c = 0; c < this.COLS; c++) {
+      const stack = [];
+      for (let r = 0; r < this.ROWS; r++) if (g[r][c]) stack.push(g[r][c]);
+      const len = stack.length;
+      if (grav > 0) {
+        for (let i = 0; i < len; i++) n[this.ROWS - len + i][c] = stack[i];
+      } else {
+        for (let i = 0; i < len; i++) n[i][c] = stack[i];
+      }
+    }
+    return n;
+  },
+  buildMoves(g, grav) {
+    const moves = [];
+    for (let c = 0; c < this.COLS; c++) {
+      const oldRows = [];
+      const oldVals = [];
+      for (let r = 0; r < this.ROWS; r++) {
+        if (g[r][c]) {
+          oldRows.push(r);
+          oldVals.push(g[r][c]);
+        }
+      }
+      const len = oldRows.length;
+      for (let i = 0; i < len; i++) {
+        const nr = grav > 0 ? this.ROWS - len + i : i;
+        if (nr !== oldRows[i]) moves.push({ c: c, from: oldRows[i], to: nr, who: oldVals[i] });
+      }
+    }
+    return moves;
+  },
+  findLines(g) {
+    const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+    const seen = {};
+    const out = [];
+    for (let r = 0; r < this.ROWS; r++) for (let c = 0; c < this.COLS; c++) {
+      const v = g[r][c];
+      if (!v) continue;
+      for (let d = 0; d < 4; d++) {
+        const dr = dirs[d][0], dc = dirs[d][1];
+        let ok = true;
+        const cells = [];
+        for (let k = 0; k < 4; k++) {
+          const rr = r + dr * k, cc = c + dc * k;
+          if (rr < 0 || rr >= this.ROWS || cc < 0 || cc >= this.COLS || g[rr][cc] !== v) { ok = false; break; }
+          cells.push([rr, cc]);
+        }
+        if (!ok) continue;
+        const key = cells.map(x => x[0] + ',' + x[1]).sort().join('|');
+        if (seen[key]) continue;
+        seen[key] = 1;
+        out.push({ cells: cells, who: v });
+      }
+    }
+    return out;
+  },
+  countThreats(g, who) {
+    const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+    let n = 0;
+    for (let r = 0; r < this.ROWS; r++) for (let c = 0; c < this.COLS; c++) {
+      for (let d = 0; d < 4; d++) {
+        const dr = dirs[d][0], dc = dirs[d][1];
+        let cnt = 0, empty = -1;
+        for (let k = 0; k < 4; k++) {
+          const rr = r + dr * k, cc = c + dc * k;
+          if (rr < 0 || rr >= this.ROWS || cc < 0 || cc >= this.COLS) { cnt = 0; break; }
+          const v = g[rr][cc];
+          if (v === who) cnt++;
+          else if (v === 0) { if (empty >= 0) { cnt = 0; break; } empty = k; }
+          else { cnt = 0; break; }
+        }
+        if (cnt === 3 && empty >= 0) n++;
+      }
+    }
+    return n;
+  },
+  burst(x, y, col, n, spd) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283, s = spd * (0.4 + Math.random() * 0.8);
+      this.particles.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + Math.random() * 0.3, max: 0.8, r: 1.5 + Math.random() * 2, col: col });
+    }
+    if (this.particles.length > 240) this.particles.splice(0, this.particles.length - 240);
+  },
+  popup(x, y, txt, col) {
+    this.popups.push({ x: x, y: y, txt: txt, col: col, life: 1.1, max: 1.1 });
+    if (this.popups.length > 10) this.popups.shift();
+  },
+  doDrop(who, col, cb) {
+    const grav = this.gravity;
+    const row = this.dropRow(this.grid, col, grav);
+    if (row < 0) {
+      this.api.sound.tone(120, 0.08, 'square', 0.1, 90);
+      this.shake = Math.max(this.shake, 2);
+      if (cb) cb(false);
+      return;
+    }
+    this.grid[row][col] = who;
+    this.dropAnim = { who: who, col: col, row: row, t: 0, dur: 0.05 + Math.abs((grav > 0 ? row : this.ROWS - 1 - row)) * 0.028 };
+    this.state = 'anim';
+    this.api.sound.tone(who === 1 ? 300 : 240, 0.07, 'square', 0.14, who === 1 ? 180 : 140);
+  },
+  onDropDone() {
+    const a = this.dropAnim;
+    this.dropAnim = null;
+    this.burst(this.cellX(a.col), this.cellY(a.row), a.who === 1 ? this.C.light : this.C.mid, 5, 60);
+    this.api.sound.tone(a.who === 1 ? 140 : 110, 0.06, 'square', 0.12, 80);
+    this.resolveClears(1, false);
+  },
+  doInvert(who, cb) {
+    this.gravity *= -1;
+    const ng = this.compact(this.grid, this.gravity);
+    const moves = this.buildMoves(this.grid, this.gravity);
+    this.grid = ng;
+    this.slideAnim = { moves: moves, t: 0, dur: 0.42, type: 'invert' };
+    this.state = 'anim';
+    this.shake = 6;
+    this.api.sound.play('hurt');
+    this.api.sound.tone(90, 0.4, 'sawtooth', 0.22, 40);
+    this.api.sound.tone(60, 0.5, 'square', 0.15, 30);
+  },
+  onSlideDone() {
+    const sa = this.slideAnim;
+    this.slideAnim = null;
+    if (!sa) return;
+    if (sa.type === 'invert') {
+      this.resolveClears(1, true);
+    } else if (typeof sa.cb === 'function') {
+      sa.cb();
+    }
+  },
+  resolveClears(chain, isInv) {
+    const lines = this.findLines(this.grid);
+    if (lines.length === 0) { this.doRise(); return; }
+    const set = {};
+    let pGain = 0, cLoss = 0;
+    const mult = isInv ? chain + 1 : chain;
+    for (const ln of lines) {
+      for (const cell of ln.cells) set[cell[0] + ',' + cell[1]] = true;
+      if (ln.who === 1) pGain += 1000 * mult;
+      else cLoss += 800 * mult;
+    }
+    if (pGain > 0) {
+      this.api.addScore(pGain);
+      this.api.sound.play('hit');
+      this.api.sound.tone(660, 0.12, 'square', 0.16, 990);
+      this.api.sound.tone(880, 0.18, 'square', 0.12, 1320);
+    }
+    if (cLoss > 0) {
+      this.api.addScore(-cLoss);
+      this.api.sound.play('explode');
+      this.api.sound.tone(200, 0.3, 'sawtooth', 0.18, 60);
+      this.shake = Math.max(this.shake, 5);
+    }
+    let cx = 0, cy = 0, n = 0;
+    for (const key in set) {
+      const p = key.split(',');
+      cx += this.cellX(+p[1]); cy += this.cellY(+p[0]); n++;
+    }
+    if (n > 0) {
+      this.popup(cx / n, cy / n, (pGain > 0 ? '+' + pGain : '-' + cLoss) + (mult > 1 ? ' x' + mult : ''), pGain > 0 ? this.C.light : this.C.mid);
+    }
+    this.chain = chain;
+    this._invFlag = isInv;
+    this.chainLabel = (isInv ? 'REVERSE ' : '') + 'CHAIN x' + mult;
+    this.chainT = 1.2;
+    this.clearCells = set;
+    this.clearT = 0;
+    this.state = 'anim';
+  },
+  onClearDone() {
+    for (const key in this.clearCells) {
+      const p = key.split(',');
+      const r = +p[0], c = +p[1];
+      const v = this.grid[r][c];
+      if (v) this.burst(this.cellX(c), this.cellY(r), v === 1 ? this.C.light : this.C.mid, 6, 90);
+      this.grid[r][c] = 0;
+    }
+    this.clearCells = null;
+    this.doFall(() => this.resolveClears(this.chain + 1, this._invFlag));
+  },
+  doFall(cb) {
+    const ng = this.compact(this.grid, this.gravity);
+    const moves = this.buildMoves(this.grid, this.gravity);
+    if (moves.length === 0) {
+      if (cb) cb();
+      return;
+    }
+    this.grid = ng;
+    this.slideAnim = { moves: moves, t: 0, dur: 0.3, type: 'fall', cb: cb };
+    this.state = 'anim';
+    this.api.sound.tone(220, 0.08, 'square', 0.08, 150);
+  },
+  doRise() {
+    this.riseAnim = { t: 0, dur: 0.24 };
+    this.state = 'anim';
+    this.api.sound.tone(160, 0.1, 'square', 0.1, 120);
+  },
+  onRiseDone() {
+    this.riseAnim = null;
+    let crushed = 0;
+    for (let c = 0; c < this.COLS; c++) {
+      if (this.grid[0][c]) {
+        crushed++;
+        this.burst(this.cellX(c), this.by + 8, this.grid[0][c] === 1 ? this.C.light : this.C.mid, 8, 100);
+        this.grid[0][c] = 0;
+      }
+    }
+    for (let r = 0; r < this.ROWS - 1; r++) for (let c = 0; c < this.COLS; c++) this.grid[r][c] = this.grid[r + 1][c];
+    for (let c = 0; c < this.COLS; c++) this.grid[this.ROWS - 1][c] = 0;
+    if (crushed > 0) {
+      const pen = crushed * 500;
+      this.api.addScore(-pen);
+      this.api.sound.play('explode');
+      this.api.sound.tone(150, 0.3, 'sawtooth', 0.2, 50);
+      this.shake = Math.max(this.shake, 6);
+      this.popup(this.W / 2, this.by + 20, '-' + pen + ' CRUSH!', this.C.mid);
+    }
+    this.chain = 0;
+    this.chainT = 0;
+    this._invFlag = false;
+    if (this.turn === 'cpu') this.startPlayer();
+    else this.startCpu();
+  },
+  startCpu() {
+    this.state = 'cpu';
+    const prog = 1 - this.timer / this.TOTAL;
+    this.cpuTimer = (0.75 - 0.45 * prog) * (0.85 + Math.random() * 0.3);
+    this.cpuShown = false;
+    this.cpuCol = -1;
+  },
+  startPlayer() {
+    this.state = 'player';
+    this.hoverCol = -1;
+  },
+  playerDrop(col) {
+    if (this.state !== 'player') return;
+    const row = this.dropRow(this.grid, col, this.gravity);
+    if (row < 0) {
+      this.api.sound.tone(120, 0.08, 'square', 0.1, 90);
+      this.shake = Math.max(this.shake, 2);
+      return;
+    }
+    this.turn = 'player';
+    this.doDrop(1, col, () => {});
+  },
+  playerInvert() {
+    if (this.state !== 'player') return;
+    this.turn = 'player';
+    this.doInvert(1, () => {});
+  },
+  cpuMove() {
+    this.turn = 'cpu';
+    const g = this.grid, grav = this.gravity;
+    const prog = 1 - this.timer / this.TOTAL;
+    const acc = Math.min(0.97, 0.55 + 0.4 * prog);
+    const cols = [];
+    for (let c = 0; c < this.COLS; c++) if (this.dropRow(g, c, grav) >= 0) cols.push(c);
+    if (cols.length === 0) { this.doInvert(2, () => {}); return; }
+    const evalDrop = (c) => {
+      const ng = g.map(row => row.slice());
+      const r = this.dropRow(ng, c, grav);
+      if (r < 0) return -9999;
+      ng[r][c] = 2;
+      let s = 0;
+      const lines = this.findLines(ng);
+      for (const ln of lines) s += ln.who === 2 ? 1000 : -1500;
+      if (s >= 1000) s += 5000;
+      s += this.countThreats(ng, 2) * 40;
+      s -= this.countThreats(ng, 1) * 55;
+      const rg = this.compact(ng, grav);
+      for (let cc = 0; cc < this.COLS; cc++) {
+        const rr = this.dropRow(rg, cc, grav);
+        if (rr < 0) continue;
+        const tg = rg.map(row2 => row2.slice());
+        tg[rr][cc] = 1;
+        const tl = this.findLines(tg);
+        if (tl.some(l => l.who === 1)) s += (cc === c ? 300 : 60);
+      }
+      if (this.timer < 60) {
+        const ig = this.compact(ng, -grav);
+        const il = this.findLines(ig);
+        let ip = 0, ic = 0;
+        for (const ln of il) { if (ln.who === 2) ic++; else ip++; }
+        s += ic * 250 - ip * 300;
+      }
+      return s;
+    };
+    let best = -1e9, bestC = cols[0];
+    const scores = [];
+    for (const c of cols) {
+      const s = evalDrop(c);
+      scores.push({ c: c, s: s });
+      if (s > best) { best = s; bestC = c; }
+    }
+    let invertScore = -1e9;
+    {
+      const ig = this.compact(g, -grav);
+      const il = this.findLines(ig);
+      let ip = 0, ic = 0;
+      for (const ln of il) { if (ln.who === 2) ic++; else ip++; }
+      invertScore = ic * 800 - ip * 900 + (this.timer < 60 ? ic * 200 : 0);
+    }
+    let doInvert = false;
+    if (invertScore > best && invertScore > 0 && Math.random() < 0.3 + 0.4 * prog) doInvert = true;
+    else if (Math.random() > acc) {
+      scores.sort((a, b) => b.s - a.s);
+      bestC = scores[Math.floor(Math.random() * Math.min(3, scores.length))].c;
+    }
+    if (doInvert) this.doInvert(2, () => {});
+    else { this.cpuCol = bestC; this.cpuShown = true; this.doDrop(2, bestC, () => {}); }
+  },
+  update(dt) {
+    if (this.done) return;
+    const api = this.api, U = api.util, inp = api.input;
+    this.timer -= dt;
+    this.bgOff += 12 * dt;
+    this.dangerPulse += dt * 4;
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - 22 * dt);
+    if (this.flashT > 0) this.flashT -= dt;
+    if (this.chainT > 0) this.chainT -= dt;
+    const sec = Math.ceil(this.timer);
+    if (sec !== this.lastSec) {
+      this.lastSec = sec;
+      if (sec <= 10 && sec > 0) api.sound.tone(440, 0.05, 'square', 0.06, 440);
+    }
+    if (this.timer <= 0) {
+      this.timer = 0;
+      this.done = true;
+      api.addScore(Math.max(0, Math.floor(this.timer)) * 0);
+      api.sound.play('clear');
+      api.sound.tone(520, 0.5, 'square', 0.2, 1040);
+      api.clear();
+      return;
+    }
+    if (this.state === 'player') {
+      if (inp.pointer.down) {
+        const cell = this.cellOf(inp.pointer.x, inp.pointer.y);
+        this.hoverCol = cell ? cell.c : -1;
+        this.hoverY = inp.pointer.y;
+      } else this.hoverCol = -1;
+      if (inp.tap) {
+        const cell = this.cellOf(inp.pointer.x, inp.pointer.y);
+        if (cell) this.playerDrop(cell.c);
+      }
+      if (inp.swipe === 'up' || inp.swipe === 'down') this.playerInvert();
+      if (inp.upPressed || inp.downPressed) this.playerInvert();
+    } else if (this.state === 'cpu') {
+      this.cpuTimer -= dt;
+      if (this.cpuTimer <= 0) this.cpuMove();
+    } else if (this.state === 'anim') {
+      if (this.dropAnim) {
+        this.dropAnim.t += dt;
+        if (this.dropAnim.t >= this.dropAnim.dur) this.onDropDone();
+      } else if (this.slideAnim) {
+        this.slideAnim.t += dt;
+        if (this.slideAnim.t >= this.slideAnim.dur) this.onSlideDone();
+      } else if (this.clearCells) {
+        this.clearT += dt;
+        if (this.clearT >= 0.3) this.onClearDone();
+      } else if (this.riseAnim) {
+        this.riseAnim.t += dt;
+        if (this.riseAnim.t >= this.riseAnim.dur) this.onRiseDone();
+      }
+    }
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const q = this.particles[i];
+      q.life -= dt;
+      if (q.life <= 0) { this.particles.splice(i, 1); continue; }
+      q.x += q.vx * dt; q.y += q.vy * dt;
+      q.vx *= Math.pow(0.2, dt); q.vy *= Math.pow(0.2, dt);
+    }
+    for (let i = this.popups.length - 1; i >= 0; i--) {
+      const q = this.popups[i];
+      q.life -= dt;
+      if (q.life <= 0) this.popups.splice(i, 1);
+      else q.y -= 26 * dt;
+    }
+  },
+  drawPiece(ctx, x, y, who, scale) {
+    const r = 15 * (scale || 1);
+    if (r < 1) return;
+    if (who === 1) {
+      ctx.fillStyle = this.C.light;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+      ctx.fillStyle = this.C.mid;
+      ctx.beginPath(); ctx.arc(x + r * 0.25, y + r * 0.3, r * 0.45, 0, 6.283); ctx.fill();
+      ctx.fillStyle = this.C.light;
+      ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.25, 0, 6.283); ctx.fill();
+    } else {
+      ctx.fillStyle = this.C.bg;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = this.C.mid;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(x, y, r - 1.5, 0, 6.283); ctx.stroke();
+      ctx.fillStyle = this.C.dark;
+      ctx.beginPath(); ctx.arc(x, y, r * 0.4, 0, 6.283); ctx.fill();
+    }
+  },
+  draw(ctx) {
+    const C = this.C, U = this.api.util;
+    ctx.fillStyle = C.bg;
+    ctx.fillRect(0, 0, this.W, this.H);
+    for (const d of this.bgDots) {
+      const y = (d.y + this.bgOff) % this.H;
+      ctx.globalAlpha = 0.12 + 0.1 * Math.sin(this.dangerPulse * 0.5 + d.ph);
+      ctx.fillStyle = C.dark;
+      ctx.fillRect(Math.floor(d.x), Math.floor(y), d.s, d.s);
+    }
+    ctx.globalAlpha = 1;
+    let shx = 0, shy = 0;
+    if (this.shake > 0) { shx = (Math.random() - 0.5) * this.shake; shy = (Math.random() - 0.5) * this.shake; }
+    ctx.save();
+    ctx.translate(shx, shy);
+    // HUD
+    ctx.fillStyle = C.dark;
+    ctx.fillRect(0, 0, this.W, 84);
+    ctx.fillStyle = C.bg;
+    ctx.fillRect(0, 82, this.W, 2);
+    ctx.font = 'bold 13px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = C.mid;
+    ctx.fillText('TIME', 14, 26);
+    ctx.textAlign = 'right';
+    ctx.fillText('SCORE', this.W - 14, 26);
+    ctx.font = 'bold 26px monospace';
+    const tsec = Math.max(0, Math.ceil(this.timer));
+    const tm = Math.floor(tsec / 60), ts = tsec % 60;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = this.timer <= 10 && Math.floor(this.dangerPulse * 2) % 2 === 0 ? C.light : C.mid;
+    ctx.fillText(tm + ':' + (ts < 10 ? '0' : '') + ts, 14, 56);
+    ctx.fillStyle = C.light;
+    ctx.textAlign = 'right';
+    ctx.fillText(String(Math.max(0, Math.floor(this.api.score))).padStart(6, '0'), this.W - 14, 56);
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = C.mid;
+    const gravTxt = this.gravity > 0 ? 'GRAVITY DOWN ▼' : 'GRAVITY UP ▲';
+    ctx.fillText(gravTxt, this.W / 2, 74);
+    // board frame
+    ctx.fillStyle = C.dark;
+    ctx.fillRect(this.bx - 8, this.by - 8, this.bw + 16, this.bh + 16);
+    ctx.fillStyle = C.bg;
+    ctx.fillRect(this.bx - 4, this.by - 4, this.bw + 8, this.bh + 8);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(this.bx - 2, this.by - 2, this.bw + 4, this.bh + 4);
+    ctx.clip();
+    const riseOff = this.riseAnim ? (this.riseAnim.t / this.riseAnim.dur) * this.cell : 0;
+    ctx.save();
+    ctx.translate(0, -riseOff);
+    // cells
+    for (let r = 0; r < this.ROWS; r++) for (let c = 0; c < this.COLS; c++) {
+      ctx.fillStyle = (r + c) % 2 === 0 ? C.bg : C.dark;
+      ctx.globalAlpha = (r + c) % 2 === 0 ? 1 : 0.35;
+      ctx.fillRect(this.bx + c * this.cell, this.by + r * this.cell, this.cell, this.cell);
+    }
+    ctx.globalAlpha = 1;
+    // grid lines
+    ctx.strokeStyle = C.dark;
+    ctx.lineWidth = 2;
+    for (let c = 0; c <= this.COLS; c++) {
+      ctx.beginPath();
+      ctx.moveTo(this.bx + c * this.cell, this.by);
+      ctx.lineTo(this.bx + c * this.cell, this.by + this.bh);
+      ctx.stroke();
+    }
+    for (let r = 0; r <= this.ROWS; r++) {
+      ctx.beginPath();
+      ctx.moveTo(this.bx, this.by + r * this.cell);
+      ctx.lineTo(this.bx + this.bw, this.by + r * this.cell);
+      ctx.stroke();
+    }
+    // pieces (grid)
+    for (let r = 0; r < this.ROWS; r++) for (let c = 0; c < this.COLS; c++) {
+      const v = this.grid[r][c];
+      if (!v) continue;
+      let x = this.cellX(c), y = this.cellY(r), sc = 1;
+      if (this.clearCells && this.clearCells[r + ',' + c]) {
+        const p = Math.min(1, this.clearT / 0.3);
+        sc = 1 - p;
+        if (Math.floor(this.clearT * 20) % 2 === 0) { ctx.globalAlpha = 0.5; }
+      }
+      if (this.slideAnim) {
+        const m = this.slideAnim.moves.find(mv => mv.c === c && mv.who === v && mv.to === r);
+        if (m) {
+          const p = Math.min(1, this.slideAnim.t / this.slideAnim.dur);
+          const e = p * p * (3 - 2 * p);
+          y = U.lerp(this.cellY(m.from), this.cellY(m.to), e);
+        }
+      }
+      if (this.dropAnim && this.dropAnim.col === c && this.dropAnim.row === r && this.dropAnim.who === v) {
+        const a = this.dropAnim;
+        const p = Math.min(1, a.t / a.dur);
+        const e = p * p;
+        const startY = this.gravity > 0 ? this.by - this.cell / 2 : this.by + this.bh + this.cell / 2;
+        y = U.lerp(startY, this.cellY(a.row), e);
+      }
+      this.drawPiece(ctx, x, y, v, sc);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+    // danger line (top row)
+    const dp = Math.floor(this.dangerPulse) % 2 === 0;
+    ctx.strokeStyle = dp ? C.light : C.mid;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(this.bx + 1, this.by + 1, this.bw - 2, this.cell - 2);
+    ctx.setLineDash([]);
+    // hover ghost
+    if (this.state === 'player' && this.hoverCol >= 0) {
+      const row = this.dropRow(this.grid, this.hoverCol, this.gravity);
+      if (row >= 0) {
+        ctx.globalAlpha = 0.4;
+        this.drawPiece(ctx, this.cellX(this.hoverCol), this.cellY(row), 1, 1);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = C.light;
+        ctx.beginPath();
+        const ay = this.gravity > 0 ? this.by - 10 : this.by + this.bh + 10;
+        ctx.moveTo(this.cellX(this.hoverCol) - 6, ay);
+        ctx.lineTo(this.cellX(this.hoverCol) + 6, ay);
+        ctx.lineTo(this.cellX(this.hoverCol), ay + (this.gravity > 0 ? 8 : -8));
+        ctx.fill();
+      } else {
+        ctx.globalAlpha = 0.3;
+        ctx.fillStyle = C.mid;
+        ctx.fillRect(this.bx + this.hoverCol * this.cell, this.by, this.cell, this.bh);
+        ctx.globalAlpha = 1;
+      }
+    }
+    // cpu indicator
+    if (this.state === 'cpu' && this.cpuShown && this.cpuCol >= 0) {
+      const row = this.dropRow(this.grid, this.cpuCol, this.gravity);
+      if (row >= 0) {
+        ctx.globalAlpha = 0.5;
+        this.drawPiece(ctx, this.cellX(this.cpuCol), this.cellY(row), 2, 0.8);
+        ctx.globalAlpha = 1;
+      }
+    }
+    ctx.restore(); // clip
+    // particles
+    for (const q of this.particles) {
+      ctx.globalAlpha = Math.max(0, q.life / q.max);
+      ctx.fillStyle = q.col;
+      ctx.fillRect(q.x - q.r / 2, q.y - q.r / 2, q.r, q.r);
+    }
+    ctx.globalAlpha = 1;
+    // popups
+    ctx.font = 'bold 14px monospace';
+    ctx.textAlign = 'center';
+    for (const q of this.popups) {
+      ctx.globalAlpha = Math.max(0, q.life / q.max);
+      ctx.fillStyle = C.bg;
+      ctx.fillText(q.txt, q.x + 1, q.y + 1);
+      ctx.fillStyle = q.col;
+      ctx.fillText(q.txt, q.x, q.y);
+    }
+    ctx.globalAlpha = 1;
+    // chain label
+    if (this.chainT > 0 && this.chainLabel) {
+      ctx.font = 'bold 20px monospace';
+      ctx.fillStyle = C.light;
+      ctx.globalAlpha = Math.min(1, this.chainT * 2);
+      ctx.fillText(this.chainLabel, this.W / 2, this.by - 16);
+      ctx.globalAlpha = 1;
+    }
+    // bottom panel
+    ctx.fillStyle = C.dark;
+    ctx.fillRect(0, this.by + this.bh + 20, this.W, this.H - (this.by + this.bh + 20));
+    ctx.fillStyle = C.bg;
+    ctx.fillRect(0, this.by + this.bh + 18, this.W, 2);
+    ctx.font = 'bold 13px monospace';
+    ctx.textAlign = 'center';
+    if (this.state === 'player') {
+      ctx.fillStyle = C.light;
+      ctx.fillText('TAP COLUMN / SWIPE UP-DOWN', this.W / 2, this.by + this.bh + 44);
+      ctx.fillStyle = C.mid;
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText('4 IN A ROW = +1000  REVERSE CHAIN x2 x3', this.W / 2, this.by + this.bh + 64);
+      ctx.fillText('TOP OVERFLOW = -500 EACH', this.W / 2, this.by + this.bh + 80);
+    } else if (this.state === 'cpu') {
+      ctx.fillStyle = C.mid;
+      const dots = '.'.repeat(1 + Math.floor(this.dangerPulse) % 3);
+      ctx.fillText('CPU THINKING' + dots, this.W / 2, this.by + this.bh + 48);
+    } else {
+      ctx.fillStyle = C.mid;
+      ctx.fillText('...', this.W / 2, this.by + this.bh + 48);
+    }
+    ctx.restore();
+  }
+};
+// ===== ここまで =====
+__boot(typeof Game !== "undefined" ? Game : null);
+</script>
+</body>
+</html>
