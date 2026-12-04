@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261203-164948-local-llm-Blackwell", "title": "ネオンフロスト反転", "summary": "四方へ滑るネオン氷晶を押し揃えつつ、上下反転する重力を操って圧死を回避し3分間耐え抜く全方向アクションパズル。", "rules": ["画面上部（反転時は下部）から次々と降下してくるネオン氷ブロックを押し動かし、同色を縦横3個以上揃えて消去します。", "自機は全方向に移動可能で、接地前の氷ブロックや積まれたブロックを体当たりで1マス横にスライドさせて位置調整できます。", "Aボタンを押すと重力が上下反転し、落下中のブロックや堆積したブロックが一斉に逆方向の壁へ向かって落下・滑落します。", "ブロック同士や壁との間に自機が完全に挟まれ、脱出マスがなくなると圧死し即座にゲームオーバーとなります。", "時間経過で激化する氷晶の猛攻を凌ぎ、3分間（180秒）生き残ればクリアです。"], "controls": {"スマホ": "画面左下に表示される仮想十字パッドで自機を全方向に移動（ブロックへ体当たりで横押し）。右下のAボタンで重力を反転します。", "PC": "矢印キーまたはWASDで自機を移動（ブロックに接触して横押し）。Zキーまたはスペースキーで重力を反転します。"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "仮想パッド", "buttons": [{"key": "A", "label": "重力反転"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261203-164948-local-llm-Blackwell", "title": "ネオンフロスト反転", "summary": "四方へ滑るネオン氷晶を押し揃えつつ、上下反転する重力を操って圧死を回避し3分間耐え抜く全方向アクションパズル。", "rules": ["画面上部（反転時は下部）から次々と降下してくるネオン氷ブロックを押し動かし、同色を縦横3個以上揃えて消去します。", "自機は全方向に移動可能で、接地前の氷ブロックや積まれたブロックを体当たりで1マス横にスライドさせて位置調整できます。", "Aボタンを押すと重力が上下反転し、落下中のブロックや堆積したブロックが一斉に逆方向の壁へ向かって落下・滑落します。", "ブロック同士や壁との間に自機が完全に挟まれ、脱出マスがなくなると圧死し即座にゲームオーバーとなります。", "時間経過で激化する氷晶の猛攻を凌ぎ、3分間（180秒）生き残ればクリアです。"], "controls": {"スマホ": "画面左半分のどこかに指を置くとそこがスティックの中心になり、指をずらした方向に自機が移動します（ブロックへ体当たりで横押し）。右下のAボタンで重力を反転します。", "PC": "矢印キーで自機を移動（ブロックに接触して横押し）。Zキーで重力を反転します。"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "仮想パッド", "buttons": [{"key": "A", "label": "重力反転"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -568,6 +568,13 @@ function startGame() {
   if (CFG.mode === "3d") {
     api.scene = new THREE.Scene();
     api.camera = new THREE.PerspectiveCamera(60, CFG.w / CFG.h, 0.1, 1000);
+    // 3D の位置を、画面上の位置（論理解像度の座標。右と下が＋）にする（v26。debug() で自機の位置を返すのに使う）
+    api.toScreen = function (p) {
+      const v = new THREE.Vector3();
+      if (p && p.isObject3D) p.getWorldPosition(v); else v.set((p && p.x) || 0, (p && p.y) || 0, (p && p.z) || 0);
+      v.project(api.camera);
+      return { x: (v.x + 1) / 2 * CFG.w, y: (1 - v.y) / 2 * CFG.h };
+    };
     api.camera.position.set(0, 5, 10); api.camera.lookAt(0, 0, 0);
   }
   try { GAME.init(api); } catch (e) { return __fail("init", e); }
@@ -630,6 +637,14 @@ __G.clockFields = function () {
     }
   }
   return out;
+};
+// 自動テスト用：ゲームが自分の様子を返す debug()（v26。書かれていなければ null）。自機の位置・敵の数などを確かめるのに使う
+__G.debug = function () {
+  if (!GAME || typeof GAME.debug !== "function") return null;
+  try {
+    const d = GAME.debug();
+    return d && typeof d === "object" ? JSON.parse(JSON.stringify(d)) : { error: "debug() がオブジェクトを返さない" };
+  } catch (e) { return { error: String(e && e.message ? e.message : e) }; }
 };
 // 自動テスト用：ゲームの状態（Game の変数）を短い文字列に要約する。操作したときとしないときの違いを比べるのに使う
 __G.peek = function () {
@@ -800,7 +815,6 @@ const Game = {
 
     // ---- 入力 ----
     let mx = 0, my = 0;
-    const kSpeed = 1;
     if (this.api.input.left) mx -= 1;
     if (this.api.input.right) mx += 1;
     if (this.api.input.up) my -= 1;
@@ -1011,8 +1025,13 @@ const Game = {
           if (Math.abs(p.y - bc.y) < this.gridSize * 0.7) {
             this.grid[this.cellIndex(destC, r)] = b;
             this.grid[this.cellIndex(targetC, r)] = null;
+            // 不具合修正①：ブロックの座標(b.c/b.r)も新しいマスに同期させる
+            // （描画は b.c/b.r を使うため、ここを忘れると「座標だけ動いて表示が動かない」状態になる）
+            b.c = destC;
+            b.r = r;
+            const nc = this.blockCenter(b);
             this.api.sound.tone(1200, 0.05, 'square', 0.12);
-            this.addParticle(bc.x, bc.y, b.color, 2, 0.3, 60);
+            this.addParticle(nc.x, nc.y, b.color, 2, 0.3, 60);
             this.checkMatches();
           }
         }
@@ -1021,7 +1040,6 @@ const Game = {
   },
 
   checkMatches() {
-    let matched = false;
     // 横
     for (let r = 0; r < this.rows; r++) {
       let run = 0;
@@ -1031,9 +1049,9 @@ const Game = {
         if (b) {
           if (run === 0) { startC = c; run = 1; }
           else if (this.grid[this.cellIndex(startC, r)].color === b.color) run++;
-          else { this.evalRun(startC, r, run, 0); run = 1; startC = c; }
+          else { this.evalRun(startC, r, run, 1); run = 1; startC = c; }
         } else {
-          this.evalRun(startC, r, run, 0); run = 0;
+          this.evalRun(startC, r, run, 1); run = 0;
         }
       }
     }
@@ -1045,18 +1063,19 @@ const Game = {
         if (b) {
           if (run === 0) { startR = r; run = 1; }
           else if (this.grid[this.cellIndex(c, startR)].color === b.color) run++;
-          else { this.evalRun(c, startR, run, 1); run = 1; startR = r; }
+          else { this.evalRun(c, startR, run, 0); run = 1; startR = r; }
         } else {
-          this.evalRun(c, startR, run, 1); run = 0;
+          this.evalRun(c, startR, run, 0); run = 0;
         }
       }
     }
-    if (matched) this.clearCooldown = 0.15;
   },
 
   evalRun(c, r, run, horiz) {
     if (run >= 3) {
-      const color = this.grid[this.cellIndex(horiz ? c : c, horiz ? r : r)].color;
+      // 不具合修正②：horiz の引数が横/縦で入れ替わっていた
+      // （横3列揃えが「縦一列」を消していたため、実質1個だけ消えて見えていた）
+      const color = this.grid[this.cellIndex(c, r)].color;
       for (let k = 0; k < run; k++) {
         const cc = horiz ? c + k : c;
         const rr = horiz ? r : r + k;
@@ -1140,11 +1159,11 @@ const Game = {
       ctx.globalAlpha = 1;
     }
 
-    // グリッドブロック
+    // グリッドブロック（グリッド上の実際のマス座標で描画し、座標ずれの影響を受けないようにする）
     for (let c = 0; c < this.cols; c++) {
       for (let r = 0; r < this.rows; r++) {
         const b = this.grid[this.cellIndex(c, r)];
-        if (b) this.drawBlock(ctx, b.c, b.r, b.color);
+        if (b) this.drawBlockAt(ctx, c * this.gridSize, r * this.gridSize, b.color);
       }
     }
     // 落下ブロック
@@ -1211,10 +1230,6 @@ const Game = {
     ctx.lineWidth = 1;
     ctx.strokeRect(x + 6, y + 6, s - 12, s - 12);
     ctx.restore();
-  },
-
-  drawBlock(ctx, c, r, color) {
-    this.drawBlockAt(ctx, c * this.gridSize, r * this.gridSize, color);
   },
 
   drawPlayer(ctx) {
