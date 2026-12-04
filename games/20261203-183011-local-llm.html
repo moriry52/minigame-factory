@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261203-183011-local-llm", "title": "ドット反転よんもく", "summary": "1手ごとに下からせり上がる盤面でCPUと競う4目並べ！上下スワイプの重力反転で全駒を崩落させ、大連鎖と相手の駒の押し出し消滅を狙う3分間スコアアタック。", "rules": ["幅7列×高さ10行の盤面。列をタップして自分の駒を落とし、縦・横・斜めに4つ揃えると消滅して得点が入る。", "上下スワイプを行うと『重力反転』が発動。盤面全体の駒が反対側へ一斉に滑落し、新たな4目並びがあれば連鎖消滅する。", "自分またはCPUが1手（投下または反転）指すごとに、盤面が下から1段せり上がり、最上段（デンジャーライン）を越えた駒は粉砕消滅する。", "CPUもプレイヤーも、駒を消去できずに最上段から溢れさせると1駒につき大減点ペナルティを受ける。", "制限時間3分間で、CPUの妨害をかわしながら四目消去と連鎖を繰り返し、ハイスコアを目指す。"], "controls": {"スマホ": "列をタップして駒を投下。画面を上下にスワイプして重力反転（どちらも1手消費）。", "PC": "列をクリックして駒を投下。上下矢印キーで重力反転（どちらも1手消費）。"}, "cfg": {"mode": "2d", "w": 360, "h": 640, "scheme": "タップ/スワイプ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261203-183011-local-llm", "title": "ドット反転よんもく", "summary": "1手ごとに下からせり上がる盤面でCPUと競う4目並べ！上下スワイプの重力反転で全駒を崩落させ、大連鎖と相手の駒の押し出し消滅を狙う3分間スコアアタック。", "rules": ["幅7列×高さ10行の盤面。列をタップして自分の駒を落とし、縦・横・斜めに4つ揃えると消滅して得点が入る。", "上下スワイプを行うと『重力反転』が発動。盤面全体の駒が反対側へ一斉に滑落し、新たな4目並びがあれば連鎖消滅する。", "制限時間3分間で、CPUの妨害をかわしながら四目消去と連鎖を繰り返し、ハイスコアを目指す。"], "controls": {"スマホ": "列をタップして駒を投下。画面を上下にスワイプして重力反転（どちらも1手消費）。", "PC": "列をクリックして駒を投下。上下矢印キーで重力反転（どちらも1手消費）。"}, "cfg": {"mode": "2d", "w": 360, "h": 640, "scheme": "タップ/スワイプ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -568,6 +568,13 @@ function startGame() {
   if (CFG.mode === "3d") {
     api.scene = new THREE.Scene();
     api.camera = new THREE.PerspectiveCamera(60, CFG.w / CFG.h, 0.1, 1000);
+    // 3D の位置を、画面上の位置（論理解像度の座標。右と下が＋）にする（v26。debug() で自機の位置を返すのに使う）
+    api.toScreen = function (p) {
+      const v = new THREE.Vector3();
+      if (p && p.isObject3D) p.getWorldPosition(v); else v.set((p && p.x) || 0, (p && p.y) || 0, (p && p.z) || 0);
+      v.project(api.camera);
+      return { x: (v.x + 1) / 2 * CFG.w, y: (1 - v.y) / 2 * CFG.h };
+    };
     api.camera.position.set(0, 5, 10); api.camera.lookAt(0, 0, 0);
   }
   try { GAME.init(api); } catch (e) { return __fail("init", e); }
@@ -630,6 +637,14 @@ __G.clockFields = function () {
     }
   }
   return out;
+};
+// 自動テスト用：ゲームが自分の様子を返す debug()（v26。書かれていなければ null）。自機の位置・敵の数などを確かめるのに使う
+__G.debug = function () {
+  if (!GAME || typeof GAME.debug !== "function") return null;
+  try {
+    const d = GAME.debug();
+    return d && typeof d === "object" ? JSON.parse(JSON.stringify(d)) : { error: "debug() がオブジェクトを返さない" };
+  } catch (e) { return { error: String(e && e.message ? e.message : e) }; }
 };
 // 自動テスト用：ゲームの状態（Game の変数）を短い文字列に要約する。操作したときとしないときの違いを比べるのに使う
 __G.peek = function () {
@@ -700,7 +715,6 @@ const Game = {
     this.slideAnim = null;
     this.clearCells = null;
     this.clearT = 0;
-    this.riseAnim = null;
     this.cpuTimer = 0;
     this.cpuShown = false;
     this.cpuCol = -1;
@@ -871,7 +885,7 @@ const Game = {
   },
   resolveClears(chain, isInv) {
     const lines = this.findLines(this.grid);
-    if (lines.length === 0) { this.doRise(); return; }
+    if (lines.length === 0) { this.endTurn(); return; }
     const set = {};
     let pGain = 0, cLoss = 0;
     const mult = isInv ? chain + 1 : chain;
@@ -931,34 +945,22 @@ const Game = {
     this.state = 'anim';
     this.api.sound.tone(220, 0.08, 'square', 0.08, 150);
   },
-  doRise() {
-    this.riseAnim = { t: 0, dur: 0.24 };
-    this.state = 'anim';
-    this.api.sound.tone(160, 0.1, 'square', 0.1, 120);
-  },
-  onRiseDone() {
-    this.riseAnim = null;
-    let crushed = 0;
-    for (let c = 0; c < this.COLS; c++) {
-      if (this.grid[0][c]) {
-        crushed++;
-        this.burst(this.cellX(c), this.by + 8, this.grid[0][c] === 1 ? this.C.light : this.C.mid, 8, 100);
-        this.grid[0][c] = 0;
-      }
-    }
-    for (let r = 0; r < this.ROWS - 1; r++) for (let c = 0; c < this.COLS; c++) this.grid[r][c] = this.grid[r + 1][c];
-    for (let c = 0; c < this.COLS; c++) this.grid[this.ROWS - 1][c] = 0;
-    if (crushed > 0) {
-      const pen = crushed * 500;
-      this.api.addScore(-pen);
-      this.api.sound.play('explode');
-      this.api.sound.tone(150, 0.3, 'sawtooth', 0.2, 50);
-      this.shake = Math.max(this.shake, 6);
-      this.popup(this.W / 2, this.by + 20, '-' + pen + ' CRUSH!', this.C.mid);
-    }
+  endTurn() {
     this.chain = 0;
     this.chainT = 0;
     this._invFlag = false;
+    let full = true;
+    for (let r = 0; r < this.ROWS && full; r++)
+      for (let c = 0; c < this.COLS; c++)
+        if (!this.grid[r][c]) { full = false; break; }
+    if (full) {
+      this.done = true;
+      this.shake = 8;
+      this.api.sound.play('over');
+      this.api.sound.tone(150, 0.5, 'sawtooth', 0.22, 50);
+      this.api.gameOver();
+      return;
+    }
     if (this.turn === 'cpu') this.startPlayer();
     else this.startCpu();
   },
@@ -1067,7 +1069,6 @@ const Game = {
     if (this.timer <= 0) {
       this.timer = 0;
       this.done = true;
-      api.addScore(Math.max(0, Math.floor(this.timer)) * 0);
       api.sound.play('clear');
       api.sound.tone(520, 0.5, 'square', 0.2, 1040);
       api.clear();
@@ -1098,9 +1099,6 @@ const Game = {
       } else if (this.clearCells) {
         this.clearT += dt;
         if (this.clearT >= 0.3) this.onClearDone();
-      } else if (this.riseAnim) {
-        this.riseAnim.t += dt;
-        if (this.riseAnim.t >= this.riseAnim.dur) this.onRiseDone();
       }
     }
     for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -1186,9 +1184,6 @@ const Game = {
     ctx.beginPath();
     ctx.rect(this.bx - 2, this.by - 2, this.bw + 4, this.bh + 4);
     ctx.clip();
-    const riseOff = this.riseAnim ? (this.riseAnim.t / this.riseAnim.dur) * this.cell : 0;
-    ctx.save();
-    ctx.translate(0, -riseOff);
     // cells
     for (let r = 0; r < this.ROWS; r++) for (let c = 0; c < this.COLS; c++) {
       ctx.fillStyle = (r + c) % 2 === 0 ? C.bg : C.dark;
@@ -1317,7 +1312,7 @@ const Game = {
       ctx.fillStyle = C.mid;
       ctx.font = 'bold 11px monospace';
       ctx.fillText('4 IN A ROW = +1000  REVERSE CHAIN x2 x3', this.W / 2, this.by + this.bh + 64);
-      ctx.fillText('TOP OVERFLOW = -500 EACH', this.W / 2, this.by + this.bh + 80);
+      ctx.fillText('FULL BOARD = GAME OVER', this.W / 2, this.by + this.bh + 80);
     } else if (this.state === 'cpu') {
       ctx.fillStyle = C.mid;
       const dots = '.'.repeat(1 + Math.floor(this.dangerPulse) % 3);
