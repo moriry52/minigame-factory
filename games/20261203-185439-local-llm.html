@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261203-185439-local-llm", "title": "ゆきだまリサイズ", "summary": "拍子に合わせて雪玉のサイズを『巨大粉砕・極小潜り・軽量跳躍』へ1アクションで変化させ、迫る氷のトラップを突破して60秒間生き残るリズム横スクロール。", "rules": ["BPM120のビートに合わせて画面が右へ自動進行。60秒間雪玉の耐久値（HP3）を維持できればクリア。", "画面タップ：【大雪玉（メガ）】に一瞬膨らんで前方の分厚い氷壁をドスンと粉砕。小サイズで当たると激突ダメージ。", "下スワイプ：【極小雪玉（プチ）】にギュッと縮んで低空スライディング。低いつらら天井や狭い氷穴をすり抜ける。大サイズだと激突ダメージ。", "上スワイプ：【軽雪玉（フェザー）】に小さく軽くなってふわりとハイジャンプ。雪原の深いクレバス（裂け目）を跳び越える。重い大サイズだと届かず落下ダメージ。", "各アクション後は次の拍で自動的に通常サイズ（中型）へ戻るため、1拍ごとに障害物に合わせた正しいアクションを1回入力します。", "障害物に正しく反応して通過すると得点が入ります。タイミングがずれるとコンボはリセットされます。"], "controls": {"スマホ": "画面タップで巨大化粉砕、下スワイプで極小スライディング、上スワイプで軽量ジャンプ。", "PC": "スペースキーで巨大化粉砕、下矢印キーで極小スライディング、上矢印キーで軽量ジャンプ。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "タップ/スワイプ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261203-185439-local-llm", "title": "ゆきだまリサイズ", "summary": "拍子に合わせて雪玉のサイズを『巨大粉砕・極小潜り・軽量跳躍』へ1アクションで変化させ、迫る氷のトラップを突破して60秒間生き残るリズム横スクロール。", "rules": ["BPM120のビートに合わせて画面が右へ自動進行。60秒間雪玉の耐久値（HP3）を維持できればクリア。", "画面タップ：【大雪玉（メガ）】に一瞬膨らんで前方の分厚い氷壁をドスンと粉砕。小サイズで当たると激突ダメージ。", "下スワイプ：【極小雪玉（プチ）】にギュッと縮んで低空スライディング。低いつらら天井や狭い氷穴をすり抜ける。大サイズだと激突ダメージ。", "上スワイプ：【軽雪玉（フェザー）】に小さく軽くなってふわりとハイジャンプ。雪原の深いクレバス（裂け目）を跳び越える。重い大サイズだと届かず落下ダメージ。", "各アクション後は次の拍で自動的に通常サイズ（中型）へ戻るため、1拍ごとに障害物に合わせた正しいアクションを1回入力します。", "障害物に正しく反応して通過すると得点が入ります。タイミングがずれるとコンボはリセットされます。"], "controls": {"スマホ": "画面タップで巨大化粉砕、下スワイプで極小スライディング、上スワイプで軽量ジャンプ。", "PC": "クリックで巨大化粉砕、下矢印キーで極小スライディング、上矢印キーで軽量ジャンプ。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "タップ/スワイプ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -708,6 +708,7 @@ const Game = {
     this.puff = 0; this.lastKick = -1; this.lastSnare = -1; this.lastHat = -1;
     this.lastCombo = -1; this.lastPhase = -1; this.lastCount = -1;
     this.resultShown = false;
+    this.prevUp = false; this.prevDown = false; this.prevA = false;
     this.stars = []; this.mounts = [];
     for (let i = 0; i < 44; i++) this.stars.push({ x: U.rand(0, 640), y: U.rand(4, 150), r: U.rand(0.6, 1.6), a: U.rand(0.25, 0.8), tw: U.rand(0, 6.28) });
     for (let i = 0; i < 10; i++) this.mounts.push({ x: U.rand(0, 900), w: U.rand(120, 260), h: U.rand(40, 110) });
@@ -879,12 +880,12 @@ const Game = {
     for (let i = this.rings.length - 1; i >= 0; i--) {
       const q = this.rings[i];
       q.life -= dt; q.r += q.vr * dt;
-      if (q.life <= 0) this.rings.splice(i, 1); continue;
+      if (q.life <= 0) { this.rings.splice(i, 1); continue; }
     }
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const q = this.popups[i];
       q.life -= dt; q.y -= 26 * dt;
-      if (q.life <= 0) this.popups.splice(i, 1); continue;
+      if (q.life <= 0) { this.popups.splice(i, 1); continue; }
     }
 
     if (this.ended) {
@@ -930,9 +931,19 @@ const Game = {
 
     // 入力
     const inp = api.input;
-    if (inp.tap) this.doAction('mega');
-    if (inp.swipe === 'down' || inp.downPressed) this.doAction('petit');
-    if (inp.swipe === 'up' || inp.upPressed) this.doAction('feather');
+    const upNow = !!(inp.up || inp.upPressed);
+    const downNow = !!(inp.down || inp.downPressed);
+    const aNow = !!(inp.a || inp.aPressed);
+    const upEdge = upNow && !this.prevUp;
+    const downEdge = downNow && !this.prevDown;
+    const aEdge = aNow && !this.prevA;
+    this.prevUp = upNow;
+    this.prevDown = downNow;
+    this.prevA = aNow;
+
+    if (inp.tap || aEdge) this.doAction('mega');
+    if (inp.swipe === 'down' || downEdge) this.doAction('petit');
+    if (inp.swipe === 'up' || upEdge) this.doAction('feather');
 
     // 状態
     if (this.stateT > 0) {
