@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261203-185439-local-llm-Blackwell", "title": "ゆきだまリサイズ", "summary": "拍子に合わせて雪玉のサイズを『巨大粉砕・極小潜り・軽量跳躍』へ1アクションで変化させ、迫る氷のトラップを突破して60秒間生き残るリズム横スクロール。", "rules": ["BPM120のビートに合わせて画面が右へ自動進行。60秒間雪玉の耐久値（HP3）を維持できればクリア。", "画面タップ：【大雪玉（メガ）】に一瞬膨らんで前方の分厚い氷壁をドスンと粉砕。小サイズで当たると激突ダメージ。", "下スワイプ：【極小雪玉（プチ）】にギュッと縮んで低空スライディング。低いつらら天井や狭い氷穴をすり抜ける。大サイズだと激突ダメージ。", "上スワイプ：【軽雪玉（フェザー）】に小さく軽くなってふわりとハイジャンプ。雪原の深いクレバス（裂け目）を跳び越える。重い大サイズだと届かず落下ダメージ。", "各アクション後は次の拍で自動的に通常サイズ（中型）へ戻るため、1拍ごとに障害物に合わせた正しいアクションを1回入力します。"], "controls": {"スマホ": "画面タップで巨大化粉砕、下スワイプで極小スライディング、上スワイプで軽量ジャンプ。", "PC": "スペースキー（またはクリック）で巨大化粉砕、下矢印キーで極小スライディング、上矢印キーで軽量ジャンプ。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "タップ/スワイプ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261203-185439-local-llm-Blackwell", "title": "ゆきだまリサイズ", "summary": "拍子に合わせて雪玉のサイズを『巨大粉砕・極小潜り・軽量跳躍』へ1アクションで変化させ、迫る氷のトラップを突破して60秒間生き残るリズム横スクロール。", "rules": ["BPM120のビートに合わせて画面が右へ自動進行。60秒間雪玉の耐久値（HP3）を維持できればクリア。", "画面タップ：【大雪玉（メガ）】に一瞬膨らんで前方の分厚い氷壁をドスンと粉砕。小サイズで当たると激突ダメージ。", "下スワイプ：【極小雪玉（プチ）】にギュッと縮んで低空スライディング。低いつらら天井や狭い氷穴をすり抜ける。大サイズだと激突ダメージ。", "上スワイプ：【軽雪玉（フェザー）】に小さく軽くなってふわりとハイジャンプ。雪原の深いクレバス（裂け目）を跳び越える。重い大サイズだと届かず落下ダメージ。", "各アクションはビートに合わせると高得点（PERFECT/コンボ）になるが、タイミングを外してもGOODとして得点が入り、サイズ変化のアクション自体は常に有効。"], "controls": {"スマホ": "画面タップで巨大化粉砕、下スワイプで極小スライディング、上スワイプで軽量ジャンプ。", "PC": "スペースキー（またはクリック）で巨大化粉砕、下矢印キーで極小スライディング、上矢印キーで軽量ジャンプ。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "タップ/スワイプ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -568,6 +568,13 @@ function startGame() {
   if (CFG.mode === "3d") {
     api.scene = new THREE.Scene();
     api.camera = new THREE.PerspectiveCamera(60, CFG.w / CFG.h, 0.1, 1000);
+    // 3D の位置を、画面上の位置（論理解像度の座標。右と下が＋）にする（v26。debug() で自機の位置を返すのに使う）
+    api.toScreen = function (p) {
+      const v = new THREE.Vector3();
+      if (p && p.isObject3D) p.getWorldPosition(v); else v.set((p && p.x) || 0, (p && p.y) || 0, (p && p.z) || 0);
+      v.project(api.camera);
+      return { x: (v.x + 1) / 2 * CFG.w, y: (1 - v.y) / 2 * CFG.h };
+    };
     api.camera.position.set(0, 5, 10); api.camera.lookAt(0, 0, 0);
   }
   try { GAME.init(api); } catch (e) { return __fail("init", e); }
@@ -630,6 +637,14 @@ __G.clockFields = function () {
     }
   }
   return out;
+};
+// 自動テスト用：ゲームが自分の様子を返す debug()（v26。書かれていなければ null）。自機の位置・敵の数などを確かめるのに使う
+__G.debug = function () {
+  if (!GAME || typeof GAME.debug !== "function") return null;
+  try {
+    const d = GAME.debug();
+    return d && typeof d === "object" ? JSON.parse(JSON.stringify(d)) : { error: "debug() がオブジェクトを返さない" };
+  } catch (e) { return { error: String(e && e.message ? e.message : e) }; }
 };
 // 自動テスト用：ゲームの状態（Game の変数）を短い文字列に要約する。操作したときとしないときの違いを比べるのに使う
 __G.peek = function () {
@@ -732,7 +747,11 @@ const Game = {
     return 16;
   },
 
-  py() { return this.GROUND - this.radius(); },
+  py() {
+    const r = this.radius();
+    if (this.size === 'feather' && this._py !== undefined) return this._py;
+    return this.GROUND - r;
+  },
 
   burst(x, y, col, n, spd, life) {
     for (let i = 0; i < n; i++) {
@@ -963,16 +982,19 @@ const Game = {
     // 物理
     if (this.size === 'feather') {
       this.vy += 900 * dt;
-      this.py2 = this.py();
-      const newY = this.py() + this.vy * dt;
       const groundY = this.GROUND - this.radius();
-      if (newY >= groundY) { this.vy = 0; this.onGround = true; }
+      let newY = this._py !== undefined ? this._py : groundY;
+      newY += this.vy * dt;
+      if (newY >= groundY) { newY = groundY; this.vy = 0; this.onGround = true; }
       this._py = newY;
-    } else { this.onGround = true; }
+    } else {
+      this.onGround = true;
+      this._py = undefined;
+    }
 
     // 入力
     const inp = api.input;
-    if (this.inv <= 0 || true) {
+    if (this.inv <= 0) {
       if (inp.tap || inp.aPressed) this.setAction('mega');
       else if (inp.swipe === 'down' || inp.downPressed) this.setAction('petit');
       else if (inp.swipe === 'up' || inp.upPressed) this.setAction('feather');
