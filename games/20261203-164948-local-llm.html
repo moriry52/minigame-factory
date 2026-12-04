@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261203-164948-local-llm", "title": "ネオンフロスト反転", "summary": "四方へ滑るネオン氷晶を押し揃えつつ、上下反転する重力を操って圧死を回避し3分間耐え抜く全方向アクションパズル。", "rules": ["画面上部（反転時は下部）から次々と降下してくるネオン氷ブロックを押し動かし、同色を縦横3個以上揃えて消去します。", "自機は全方向に移動可能で、接地前の氷ブロックや積まれたブロックを体当たりで1マス横にスライドさせて位置調整できます。", "Aボタンを押すと重力が上下反転し、落下中のブロックや堆積したブロックが一斉に逆方向の壁へ向かって落下・滑落します。", "ブロック同士や壁との間に自機が完全に挟まれ、脱出マスがなくなると圧死し即座にゲームオーバーとなります。", "時間経過で激化する氷晶の猛攻を凌ぎ、3分間（180秒）生き残ればクリアです。"], "controls": {"スマホ": "画面左下に表示される仮想十字パッドで自機を全方向に移動（ブロックへ体当たりで横押し）。右下のAボタンで重力を反転します。", "PC": "矢印キーまたはWASDで自機を移動（ブロックに接触して横押し）。Zキーまたはスペースキーで重力を反転します。"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "仮想パッド", "buttons": [{"key": "A", "label": "重力反転"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261203-164948-local-llm", "title": "ネオンフロスト反転", "summary": "四方へ滑るネオン氷晶を押し揃えつつ、上下反転する重力を操って圧死を回避し3分間耐え抜く全方向アクションパズル。", "rules": ["画面上部（反転時は下部）から次々と降下してくるネオン氷ブロックを押し動かし、同色を縦横3個以上揃えて消去します。", "自機は全方向に移動可能で、接地前の氷ブロックや積まれたブロックを体当たりで1マス横にスライドさせて位置調整できます。", "Aボタンを押すと重力が上下反転し、落下中のブロックや堆積したブロックが一斉に逆方向の壁へ向かって落下・滑落します。", "ブロック同士や壁との間に自機が完全に挟まれ、脱出マスがなくなると圧死し即座にゲームオーバーとなります。", "時間経過で激化する氷晶の猛攻を凌ぎ、3分間（180秒）生き残ればクリアです。"], "controls": {"スマホ": "画面左半分のどこかに指を置いてドラッグ（指を置いたまま動かす）すると自機がその方向に移動し、ブロックへ体当たりで横押しできます。右下のAボタンをタップして重力を反転します。", "PC": "矢印キーまたはWASDで自機を移動（ブロックに接触して横押し）。Zキーまたはスペースキーで重力を反転します。"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "仮想パッド", "buttons": [{"key": "A", "label": "重力反転"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -568,6 +568,13 @@ function startGame() {
   if (CFG.mode === "3d") {
     api.scene = new THREE.Scene();
     api.camera = new THREE.PerspectiveCamera(60, CFG.w / CFG.h, 0.1, 1000);
+    // 3D の位置を、画面上の位置（論理解像度の座標。右と下が＋）にする（v26。debug() で自機の位置を返すのに使う）
+    api.toScreen = function (p) {
+      const v = new THREE.Vector3();
+      if (p && p.isObject3D) p.getWorldPosition(v); else v.set((p && p.x) || 0, (p && p.y) || 0, (p && p.z) || 0);
+      v.project(api.camera);
+      return { x: (v.x + 1) / 2 * CFG.w, y: (1 - v.y) / 2 * CFG.h };
+    };
     api.camera.position.set(0, 5, 10); api.camera.lookAt(0, 0, 0);
   }
   try { GAME.init(api); } catch (e) { return __fail("init", e); }
@@ -631,6 +638,14 @@ __G.clockFields = function () {
   }
   return out;
 };
+// 自動テスト用：ゲームが自分の様子を返す debug()（v26。書かれていなければ null）。自機の位置・敵の数などを確かめるのに使う
+__G.debug = function () {
+  if (!GAME || typeof GAME.debug !== "function") return null;
+  try {
+    const d = GAME.debug();
+    return d && typeof d === "object" ? JSON.parse(JSON.stringify(d)) : { error: "debug() がオブジェクトを返さない" };
+  } catch (e) { return { error: String(e && e.message ? e.message : e) }; }
+};
 // 自動テスト用：ゲームの状態（Game の変数）を短い文字列に要約する。操作したときとしないときの違いを比べるのに使う
 __G.peek = function () {
   const seen = new WeakSet(); let n = 0;
@@ -683,7 +698,7 @@ const Game = {
     this.PL = this.FR; this.PT = this.FR;
     this.PR = this.W - this.FR; this.PB = this.H - this.FR;
     this.GN = 15;
-    this.CS = 30;
+    this.CS = (this.PR - this.PL) / this.GN;
     this.PW = this.PR - this.PL;
     this.PH = this.PB - this.PT;
 
@@ -768,9 +783,23 @@ const Game = {
     }
   },
 
+  columnHasSpace(col) {
+    if (!this.inBounds(col, 0)) return false;
+    for (let r = 0; r < this.GN; r++) {
+      if (this.grid[this.cellIdx(col, r)] === null) return true;
+    }
+    return false;
+  },
+
   spawnBlock() {
+    const cols = [];
+    for (let c = 0; c < this.GN; c++) {
+      if (this.columnHasSpace(c)) cols.push(c);
+    }
+    if (cols.length === 0) return;
+
     const ci = this.api.util.randInt(0, this.COLORS.length - 1);
-    const col = this.api.util.randInt(0, this.GN - 1);
+    const col = this.api.util.choice(cols);
     const x = this.PL + col * this.CS;
     const y = this.gravity === 1 ? this.PT - this.CS - 4 : this.PB + 4;
     const b = {
@@ -952,7 +981,11 @@ const Game = {
     const blocked = (x, y) => {
       if (x < this.PL || x > this.PR || y < this.PT || y > this.PB) return true;
       for (const b of this.blocks) {
-        if (b.placed && x >= b.x && x <= b.x + this.CS && y >= b.y && y <= b.y + this.CS) return true;
+        if (b.placed) {
+          const bx = b.x + (b.ox || 0);
+          const by = b.y + (b.oy || 0);
+          if (x >= bx && x <= bx + this.CS && y >= by && y <= by + this.CS) return true;
+        }
       }
       return false;
     };
