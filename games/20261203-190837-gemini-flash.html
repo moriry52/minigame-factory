@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261203-190837-gemini-flash", "title": "もりもり連鎖クエスト", "summary": "幾何学仕立ての森を駆け巡るミニRPG！敵を弾き飛ばして大連鎖を巻き起こし、3分間でハイスコアを目指せ。", "rules": ["画面に指を置いたまま動かす（ドラッグ）と、幾何学の獣（勇者）が全方向へ自在に移動します。", "自分より弱い敵に体当たりして撃破！倒した敵は後方へ弾け飛び、他の敵を巻き込む大連鎖アタックに発展します。", "敵を倒して経験値を集めるとレベルアップし、最大HPと攻撃力・弾き飛ばし力がアップします。", "格上の敵にそのままぶつかると大ダメージを受けますが、雑魚敵を弾き飛ばして連鎖ヒットさせれば一撃で粉砕可能です。", "制限時間3分でボスを含む森の暴走動物をどれだけ倒し、高倍率スコアを稼げるかを競います（HPが0になると終了）。"], "controls": {"スマホ": "画面に指を置いたまま動かす（ドラッグ）と、勇者キャラが指の動きに合わせて全方向に移動します。", "PC": "マウスの左ボタンを押したまま動かす（ドラッグ）、または矢印キー（WASDキー）で全方向に移動します。"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261203-190837-gemini-flash", "title": "もりもり連鎖クエスト", "summary": "幾何学仕立ての森を駆け巡るミニRPG！敵を弾き飛ばして大連鎖を巻き起こし、3分間でハイスコアを目指せ。", "rules": ["自分以下の敵に体当たりして撃破！倒した敵は弾け飛び、他の敵を巻き込む大連鎖アタックに発展します。", "赤色で「!」が表示された格上の敵やボスに直接ぶつかると大ダメージを受けますが、弾き飛ばした敵を当てれば粉砕できます。", "敵が落とすジェムを拾って経験値を溜めるとレベルアップし、最大HPが増加してHPも回復します。", "制限時間3分でボスを含む森の敵を倒しハイスコアを目指します（HPが0になると終了）。"], "controls": {"スマホ": "画面に指を置いたまま動かす（ドラッグ）と、勇者キャラが指の動きに合わせて全方向に移動します。", "PC": "マウスの左ボタンを押したまま動かす（ドラッグ）、または矢印キー（WASDキー）で全方向に移動します。"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -568,6 +568,13 @@ function startGame() {
   if (CFG.mode === "3d") {
     api.scene = new THREE.Scene();
     api.camera = new THREE.PerspectiveCamera(60, CFG.w / CFG.h, 0.1, 1000);
+    // 3D の位置を、画面上の位置（論理解像度の座標。右と下が＋）にする（v26。debug() で自機の位置を返すのに使う）
+    api.toScreen = function (p) {
+      const v = new THREE.Vector3();
+      if (p && p.isObject3D) p.getWorldPosition(v); else v.set((p && p.x) || 0, (p && p.y) || 0, (p && p.z) || 0);
+      v.project(api.camera);
+      return { x: (v.x + 1) / 2 * CFG.w, y: (1 - v.y) / 2 * CFG.h };
+    };
     api.camera.position.set(0, 5, 10); api.camera.lookAt(0, 0, 0);
   }
   try { GAME.init(api); } catch (e) { return __fail("init", e); }
@@ -631,6 +638,14 @@ __G.clockFields = function () {
   }
   return out;
 };
+// 自動テスト用：ゲームが自分の様子を返す debug()（v26。書かれていなければ null）。自機の位置・敵の数などを確かめるのに使う
+__G.debug = function () {
+  if (!GAME || typeof GAME.debug !== "function") return null;
+  try {
+    const d = GAME.debug();
+    return d && typeof d === "object" ? JSON.parse(JSON.stringify(d)) : { error: "debug() がオブジェクトを返さない" };
+  } catch (e) { return { error: String(e && e.message ? e.message : e) }; }
+};
 // 自動テスト用：ゲームの状態（Game の変数）を短い文字列に要約する。操作したときとしないときの違いを比べるのに使う
 __G.peek = function () {
   const seen = new WeakSet(); let n = 0;
@@ -693,7 +708,7 @@ const Game = {
       hp: 100,
       maxHp: 100,
       exp: 0,
-      nextExp: 5,
+      nextExp: 8,
       inv: 0,
       vx: 0,
       vy: 0,
@@ -712,7 +727,7 @@ const Game = {
     this.popups = [];
 
     this.spawnTimer = 0;
-    this.bossTimer = 60; // 60秒ごとに出現
+    this.bossTimer = 45; // 45秒ごとに出現
 
     // 背景の幾何学パインツリー
     this.bgTrees = [];
@@ -726,18 +741,18 @@ const Game = {
     }
 
     // 初期の低Lv敵を周囲に配置（最初の3秒は安全に狩れる）
-    for (let i = 0; i < 7; i++) {
-      const ang = (Math.PI * 2 * i) / 7;
+    for (let i = 0; i < 6; i++) {
+      const ang = (Math.PI * 2 * i) / 6;
       this.enemies.push({
-        x: this.player.x + Math.cos(ang) * 120,
-        y: this.player.y + Math.sin(ang) * 120,
+        x: this.player.x + Math.cos(ang) * 125,
+        y: this.player.y + Math.sin(ang) * 125,
         r: 11,
         lv: 1,
         type: 'squirrel',
         vx: 0,
         vy: 0,
         speed: 25,
-        sides: 0 // 円
+        sides: 0
       });
     }
   },
@@ -809,7 +824,7 @@ const Game = {
 
     // === スポーン管理 ===
     this.spawnTimer += dt;
-    const spawnRate = U.lerp(1.5, 0.45, (this.TOTAL_TIME - this.timeLeft) / this.TOTAL_TIME);
+    const spawnRate = U.lerp(1.4, 0.45, (this.TOTAL_TIME - this.timeLeft) / this.TOTAL_TIME);
     if (this.spawnTimer >= spawnRate) {
       this.spawnTimer = 0;
       this.spawnEnemy();
@@ -818,7 +833,7 @@ const Game = {
     // ボス周期
     this.bossTimer -= dt;
     if (this.bossTimer <= 0) {
-      this.bossTimer = 55;
+      this.bossTimer = 45;
       this.spawnBoss();
     }
 
@@ -837,35 +852,35 @@ const Game = {
         if (this.player.lv >= e.lv) {
           // 自機が強いか同格：敵を撃破し、体当たり方向へ射出！
           const hitAngle = Math.atan2(e.y - this.player.y, e.x - this.player.x);
-          const launchSpd = 420 + this.player.lv * 20;
+          const launchSpd = 430 + Math.min(10, this.player.lv) * 15;
           this.shootBody(e, hitAngle, launchSpd, 1);
           this.enemies.splice(i, 1);
-          this.onDefeatEnemy(e, true);
+          this.onDefeatEnemy(e);
           this.shake = Math.max(this.shake, 6);
         } else {
-          // 格上の敵：直接衝突でダメージ
+          // 格上の敵：直接衝突で大ダメージ
           if (this.player.inv <= 0) {
             const diff = e.lv - this.player.lv;
             const dmg = 15 + diff * 12;
             this.player.hp -= dmg;
             this.player.inv = 1.0;
-            this.shake = 12;
+            this.shake = 14;
             this.combo = 0;
             this.api.sound.play('hurt');
-            this.api.sound.tone(140, 0.15, 'sawtooth', 0.25, 60);
-            this.popup(this.player.x, this.player.y - 18, `-${dmg}`, '#E76F51');
-            this.burst(this.player.x, this.player.y, '#E76F51', 12, 180);
+            this.api.sound.tone(130, 0.18, 'sawtooth', 0.25, 55);
+            this.popup(this.player.x, this.player.y - 18, `-${dmg} HP!`, '#D62828');
+            this.burst(this.player.x, this.player.y, '#D62828', 14, 190);
 
             // ノックバック
             const pushAng = Math.atan2(this.player.y - e.y, this.player.x - e.x);
-            this.player.x = U.clamp(this.player.x + Math.cos(pushAng) * 40, 16, this.api.W - 16);
-            this.player.y = U.clamp(this.player.y + Math.sin(pushAng) * 40, 16, this.api.H - 16);
+            this.player.x = U.clamp(this.player.x + Math.cos(pushAng) * 45, 16, this.api.W - 16);
+            this.player.y = U.clamp(this.player.y + Math.sin(pushAng) * 45, 16, this.api.H - 16);
 
             if (this.player.hp <= 0) {
               this.player.hp = 0;
               this.ended = true;
               this.api.sound.play('over');
-              this.burst(this.player.x, this.player.y, '#E76F51', 30, 260);
+              this.burst(this.player.x, this.player.y, '#D62828', 30, 260);
               return;
             }
           }
@@ -898,31 +913,31 @@ const Game = {
         });
       }
 
-      // 他の敵との衝突判定（連鎖の発生）
+      // 他の敵との衝突判定（連鎖の発生：格上でも粉砕！）
       let hitAny = false;
       for (let j = this.enemies.length - 1; j >= 0; j--) {
         const target = this.enemies[j];
         if (U.dist(b.x, b.y, target.x, target.y) < b.r + target.r) {
           hitAny = true;
-          // 連鎖ヒット！相手のLv問わず即死粉砕
           this.enemies.splice(j, 1);
           const nextChain = b.chain + 1;
           this.triggerCombo(target.x, target.y, nextChain, target);
 
           // 破片が斜め2方向に飛び散る連鎖射出
           const baseAng = Math.atan2(b.vy, b.vx);
-          const spread = 0.55;
+          const spread = 0.52;
           const spd = Math.max(340, Math.hypot(b.vx, b.vy) * 0.9);
 
           this.shootBody(target, baseAng - spread, spd, nextChain);
           this.shootBody({
             ...target,
-            r: Math.max(6, target.r * 0.7),
-            lv: Math.max(1, target.lv - 1)
+            r: Math.max(7, target.r * 0.72),
+            lv: Math.max(1, target.lv - 1),
+            sides: target.sides
           }, baseAng + spread, spd * 0.85, nextChain);
 
           this.burst(target.x, target.y, '#F4A261', 14, 220);
-          this.shake = Math.min(15, this.shake + 4);
+          this.shake = Math.min(16, this.shake + 4);
           break;
         }
       }
@@ -947,13 +962,13 @@ const Game = {
         this.api.sound.play('coin');
         this.gems.splice(i, 1);
 
-        // レベルアップ判定
+        // レベルアップ判定（インフレを抑えた適正な要求値設計）
         while (this.player.exp >= this.player.nextExp) {
           this.player.exp -= this.player.nextExp;
           this.player.lv++;
-          this.player.maxHp += 20;
-          this.player.hp = Math.min(this.player.maxHp, this.player.hp + 40);
-          this.player.nextExp = Math.floor(this.player.nextExp * 1.5 + 4);
+          this.player.maxHp += 15;
+          this.player.hp = Math.min(this.player.maxHp, this.player.hp + 30);
+          this.player.nextExp = 8 + this.player.lv * 6;
 
           this.api.sound.play('powerup');
           this.api.sound.tone(523, 0.08, 'square', 0.2, 1046);
@@ -997,11 +1012,12 @@ const Game = {
     });
   },
 
-  onDefeatEnemy(enemy, directHit) {
+  onDefeatEnemy(enemy) {
     this.api.sound.play('hit');
-    // 木琴ライクな打音
-    this.api.sound.tone(440 + enemy.lv * 80, 0.06, 'triangle', 0.18);
-    this.dropGems(enemy.x, enemy.y, enemy.lv * 2);
+    this.api.sound.tone(440 + Math.min(10, enemy.lv) * 50, 0.06, 'triangle', 0.18);
+    // 経験値ドロップは適正量に調整（インフレ防止）
+    const gemCount = Math.max(1, Math.min(4, Math.ceil(enemy.lv * 0.6)));
+    this.dropGems(enemy.x, enemy.y, gemCount);
     const pts = enemy.lv * 50;
     this.api.addScore(pts);
     this.popup(enemy.x, enemy.y - 10, `+${pts}`, '#264653');
@@ -1012,26 +1028,25 @@ const Game = {
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     this.comboTimer = 2.5;
 
-    // 倍率は 2, 4, 8, 最大16倍
     const mult = Math.min(16, Math.pow(2, Math.min(4, chain)));
     const basePts = (target.lv || 1) * 100;
     const gained = basePts * mult;
     this.api.addScore(gained);
 
-    // 連鎖ファンファーレ音（音程が急上昇）
     const freq = 400 * Math.pow(1.15, Math.min(12, chain));
     this.api.sound.tone(freq, 0.12, 'square', 0.18, freq * 1.25);
     this.api.sound.play('coin');
 
-    this.dropGems(x, y, target.lv * 3);
-    this.popup(x, y - 16, `CHAIN x${mult}! +${gained}`, '#E76F51');
+    const gemCount = Math.max(2, Math.min(5, Math.ceil(target.lv * 0.8)));
+    this.dropGems(x, y, gemCount);
+    this.popup(x, y - 16, `CHAIN x${mult}! +${gained}`, '#D62828');
   },
 
   dropGems(x, y, count) {
     const U = this.api.util;
     for (let i = 0; i < count; i++) {
       const a = U.rand(0, Math.PI * 2);
-      const d = U.rand(6, 28);
+      const d = U.rand(6, 24);
       this.gems.push({
         x: x + Math.cos(a) * d,
         y: y + Math.sin(a) * d,
@@ -1049,18 +1064,35 @@ const Game = {
     else if (side === 2) { x = U.rand(0, this.api.W); y = this.api.H + 20; }
     else { x = -20; y = U.rand(0, this.api.H); }
 
-    // 経過時間で敵の種類を選択
-    const progress = (this.TOTAL_TIME - this.timeLeft) / this.TOTAL_TIME;
-    const rVal = Math.random();
+    const timePassed = this.TOTAL_TIME - this.timeLeft;
+    let lv = 1;
 
-    let lv = 1, r = 10, type = 'squirrel', sides = 0, speed = U.rand(30, 45);
+    // ゲーム開始5秒までは安全なLv1。その後は格下・同格・格上を常に混合スポーンさせる
+    if (timePassed < 5) {
+      lv = 1;
+    } else {
+      const pLv = this.player.lv;
+      const roll = Math.random();
+      if (roll < 0.45) {
+        // 格下（弾き飛ばす弾丸役）
+        lv = Math.max(1, pLv - U.randInt(1, 2));
+      } else if (roll < 0.65) {
+        // 同格
+        lv = pLv;
+      } else {
+        // 格上（直撃大ダメージ・連鎖で粉砕する目標）
+        lv = pLv + U.randInt(1, 2);
+      }
+    }
 
-    if (progress > 0.4 && rVal > 0.65) {
-      // Lv5 六角イノシシ
-      lv = 5; r = 18; type = 'boar'; sides = 6; speed = U.rand(55, 75);
-    } else if (progress > 0.15 && rVal > 0.4) {
-      // Lv3 三角オオカミ
-      lv = 3; r = 14; type = 'wolf'; sides = 3; speed = U.rand(45, 60);
+    // レベルに応じた形状・ステータス
+    let r = 11, type = 'squirrel', sides = 0, speed = U.rand(30, 45);
+    if (lv >= 8) {
+      r = 24; type = 'bear'; sides = 8; speed = U.rand(38, 52);
+    } else if (lv >= 5) {
+      r = 18; type = 'boar'; sides = 6; speed = U.rand(50, 70);
+    } else if (lv >= 3) {
+      r = 14; type = 'wolf'; sides = 3; speed = U.rand(40, 56);
     }
 
     this.enemies.push({ x, y, r, lv, type, sides, speed, vx: 0, vy: 0 });
@@ -1070,19 +1102,20 @@ const Game = {
     const U = this.api.util;
     const x = U.choice([ -30, this.api.W + 30 ]);
     const y = U.rand(80, this.api.H - 80);
-    const bossLv = Math.max(6, this.player.lv + 2);
+    // ボスは確実に格上（+2〜+3）
+    const bossLv = this.player.lv + U.randInt(2, 3);
 
     this.enemies.push({
       x, y,
       r: 28,
       lv: bossLv,
       type: 'bear',
-      sides: 8, // 八角クマ
-      speed: 38,
+      sides: 8,
+      speed: 36,
       vx: 0,
       vy: 0
     });
-    this.popup(this.api.W / 2, 80, `BOSS LV${bossLv} APPEARED!`, '#E76F51');
+    this.popup(this.api.W / 2, 80, `BOSS LV${bossLv} APPEARED!`, '#D62828');
     this.shake = 10;
     this.api.sound.play('hurt');
   },
@@ -1119,7 +1152,7 @@ const Game = {
       ctx.translate(sx, sy);
     }
 
-    // 背景：1960年代北欧ポスター風 生成り色
+    // 背景：北欧ポスター風 生成り色
     ctx.fillStyle = '#F4EEDD';
     ctx.fillRect(0, 0, W, H);
 
@@ -1128,7 +1161,7 @@ const Game = {
       this.drawTree(ctx, t.x, t.y, t.size, t.tone);
     }
 
-    // 経験値ジェム描画（小さなひし形）
+    // 経験値ジェム描画（ひし形）
     ctx.fillStyle = '#E9C46A';
     ctx.strokeStyle = '#264653';
     ctx.lineWidth = 1.5;
@@ -1147,7 +1180,6 @@ const Game = {
       ctx.translate(b.x, b.y);
       ctx.rotate(b.rot);
       this.drawPolygon(ctx, 0, 0, b.r, b.sides, '#E76F51', '#264653', 2.5);
-      // 残像・光彩
       ctx.fillStyle = '#264653';
       ctx.font = 'bold 10px sans-serif';
       ctx.textAlign = 'center';
@@ -1156,15 +1188,29 @@ const Game = {
       ctx.restore();
     }
 
-    // 敵描画
+    // 敵描画（格上は赤系・格下/同格は橙〜黄緑系で識別可能に）
     for (const e of this.enemies) {
-      const col = e.type === 'bear' ? '#8B2635' : (e.lv >= 5 ? '#E76F51' : '#F4A261');
-      this.drawPolygon(ctx, e.x, e.y, e.r, e.sides, col, '#264653', 2);
-      // 頭上Lvバッジ
-      ctx.fillStyle = '#264653';
-      ctx.font = 'bold 10px sans-serif';
+      const isDangerous = e.lv > this.player.lv;
+      let col;
+      if (isDangerous) {
+        col = e.type === 'bear' ? '#7A1826' : '#D62828';
+      } else {
+        col = e.lv === this.player.lv ? '#E76F51' : '#F4A261';
+      }
+
+      this.drawPolygon(ctx, e.x, e.y, e.r, e.sides, col, '#264653', isDangerous ? 2.8 : 2);
+
+      // 頭上Lvバッジ（格上には警告マーク）
       ctx.textAlign = 'center';
-      ctx.fillText(`Lv${e.lv}`, e.x, e.y - e.r - 4);
+      if (isDangerous) {
+        ctx.fillStyle = '#D62828';
+        ctx.font = '900 11px sans-serif';
+        ctx.fillText(`Lv${e.lv} !`, e.x, e.y - e.r - 4);
+      } else {
+        ctx.fillStyle = '#264653';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.fillText(`Lv${e.lv}`, e.x, e.y - e.r - 4);
+      }
     }
 
     // 勇者（シカ）描画
@@ -1241,7 +1287,7 @@ const Game = {
     ctx.translate(x, y);
     ctx.rotate(angle);
 
-    // 角（マスタードイエローの幾何学ライン）
+    // 角（幾何学ライン）
     ctx.strokeStyle = '#E9C46A';
     ctx.lineWidth = 3;
     ctx.lineCap = 'round';
@@ -1297,7 +1343,7 @@ const Game = {
     const m = Math.floor(this.timeLeft / 60);
     const s = Math.floor(this.timeLeft % 60);
     const timeStr = `${m}:${s < 10 ? '0' : ''}${s}`;
-    ctx.fillStyle = this.timeLeft < 30 ? '#E76F51' : '#264653';
+    ctx.fillStyle = this.timeLeft < 30 ? '#D62828' : '#264653';
     ctx.font = 'bold 16px sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(`TIME ${timeStr}`, 14, 26);
@@ -1311,7 +1357,7 @@ const Game = {
     if (this.combo > 1) {
       const mult = Math.min(16, Math.pow(2, Math.min(4, this.combo)));
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#E76F51';
+      ctx.fillStyle = '#D62828';
       ctx.font = '900 16px sans-serif';
       ctx.fillText(`COMBO x${mult}`, W - 14, 26);
     }
@@ -1334,7 +1380,7 @@ const Game = {
     const hpRate = Math.max(0, this.player.hp / this.player.maxHp);
     ctx.fillStyle = '#ddd';
     ctx.fillRect(70, bY + 11, 140, 14);
-    ctx.fillStyle = hpRate > 0.3 ? '#2A9D8F' : '#E76F51';
+    ctx.fillStyle = hpRate > 0.3 ? '#2A9D8F' : '#D62828';
     ctx.fillRect(70, bY + 11, 140 * hpRate, 14);
     ctx.strokeRect(70, bY + 11, 140, 14);
     ctx.fillStyle = '#264653';
