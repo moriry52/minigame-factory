@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261203-185439-local-llm", "title": "ゆきだまリサイズ", "summary": "拍子に合わせて雪玉のサイズを『巨大粉砕・極小潜り・軽量跳躍』へ1アクションで変化させ、迫る氷のトラップを突破して60秒間生き残るリズム横スクロール。", "rules": ["BPM120のビートに合わせて画面が右へ自動進行。60秒間雪玉の耐久値（HP3）を維持できればクリア。", "画面タップ：【大雪玉（メガ）】に一瞬膨らんで前方の分厚い氷壁をドスンと粉砕。小サイズで当たると激突ダメージ。", "下スワイプ：【極小雪玉（プチ）】にギュッと縮んで低空スライディング。低いつらら天井や狭い氷穴をすり抜ける。大サイズだと激突ダメージ。", "上スワイプ：【軽雪玉（フェザー）】に小さく軽くなってふわりとハイジャンプ。雪原の深いクレバス（裂け目）を跳び越える。重い大サイズだと届かず落下ダメージ。", "各アクション後は次の拍で自動的に通常サイズ（中型）へ戻るため、1拍ごとに障害物に合わせた正しいアクションを1回入力します。"], "controls": {"スマホ": "画面タップで巨大化粉砕、下スワイプで極小スライディング、上スワイプで軽量ジャンプ。", "PC": "スペースキー（またはクリック）で巨大化粉砕、下矢印キーで極小スライディング、上矢印キーで軽量ジャンプ。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "タップ/スワイプ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261203-185439-local-llm", "title": "ゆきだまリサイズ", "summary": "拍子に合わせて雪玉のサイズを『巨大粉砕・極小潜り・軽量跳躍』へ1アクションで変化させ、迫る氷のトラップを突破して60秒間生き残るリズム横スクロール。", "rules": ["BPM120のビートに合わせて画面が右へ自動進行。60秒間雪玉の耐久値（HP3）を維持できればクリア。", "画面タップ：【大雪玉（メガ）】に一瞬膨らんで前方の分厚い氷壁をドスンと粉砕。小サイズで当たると激突ダメージ。", "下スワイプ：【極小雪玉（プチ）】にギュッと縮んで低空スライディング。低いつらら天井や狭い氷穴をすり抜ける。大サイズだと激突ダメージ。", "上スワイプ：【軽雪玉（フェザー）】に小さく軽くなってふわりとハイジャンプ。雪原の深いクレバス（裂け目）を跳び越える。重い大サイズだと届かず落下ダメージ。", "各アクション後は次の拍で自動的に通常サイズ（中型）へ戻るため、1拍ごとに障害物に合わせた正しいアクションを1回入力します。", "障害物に正しく反応して通過すると得点が入ります。タイミングがずれるとコンボはリセットされます。"], "controls": {"スマホ": "画面タップで巨大化粉砕、下スワイプで極小スライディング、上スワイプで軽量ジャンプ。", "PC": "スペースキーで巨大化粉砕、下矢印キーで極小スライディング、上矢印キーで軽量ジャンプ。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "タップ/スワイプ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -568,6 +568,13 @@ function startGame() {
   if (CFG.mode === "3d") {
     api.scene = new THREE.Scene();
     api.camera = new THREE.PerspectiveCamera(60, CFG.w / CFG.h, 0.1, 1000);
+    // 3D の位置を、画面上の位置（論理解像度の座標。右と下が＋）にする（v26。debug() で自機の位置を返すのに使う）
+    api.toScreen = function (p) {
+      const v = new THREE.Vector3();
+      if (p && p.isObject3D) p.getWorldPosition(v); else v.set((p && p.x) || 0, (p && p.y) || 0, (p && p.z) || 0);
+      v.project(api.camera);
+      return { x: (v.x + 1) / 2 * CFG.w, y: (1 - v.y) / 2 * CFG.h };
+    };
     api.camera.position.set(0, 5, 10); api.camera.lookAt(0, 0, 0);
   }
   try { GAME.init(api); } catch (e) { return __fail("init", e); }
@@ -631,6 +638,14 @@ __G.clockFields = function () {
   }
   return out;
 };
+// 自動テスト用：ゲームが自分の様子を返す debug()（v26。書かれていなければ null）。自機の位置・敵の数などを確かめるのに使う
+__G.debug = function () {
+  if (!GAME || typeof GAME.debug !== "function") return null;
+  try {
+    const d = GAME.debug();
+    return d && typeof d === "object" ? JSON.parse(JSON.stringify(d)) : { error: "debug() がオブジェクトを返さない" };
+  } catch (e) { return { error: String(e && e.message ? e.message : e) }; }
+};
 // 自動テスト用：ゲームの状態（Game の変数）を短い文字列に要約する。操作したときとしないときの違いを比べるのに使う
 __G.peek = function () {
   const seen = new WeakSet(); let n = 0;
@@ -692,6 +707,7 @@ const Game = {
     this.spawnedUpTo = 4; this.combo = 0; this.shake = 0; this.hurtFlash = 0;
     this.puff = 0; this.lastKick = -1; this.lastSnare = -1; this.lastHat = -1;
     this.lastCombo = -1; this.lastPhase = -1; this.lastCount = -1;
+    this.resultShown = false;
     this.stars = []; this.mounts = [];
     for (let i = 0; i < 44; i++) this.stars.push({ x: U.rand(0, 640), y: U.rand(4, 150), r: U.rand(0.6, 1.6), a: U.rand(0.25, 0.8), tw: U.rand(0, 6.28) });
     for (let i = 0; i < 10; i++) this.mounts.push({ x: U.rand(0, 900), w: U.rand(120, 260), h: U.rand(40, 110) });
@@ -700,6 +716,13 @@ const Game = {
   cam() { return this.api.time * this.SPD; },
   beatNow() { return Math.floor(this.api.time / this.BEAT + 1e-6); },
   phase() { const t = this.api.time; if (t < 30) return 0; if (t < 40) return 1; return 2; },
+
+  circleRect(cx, cy, cr, rx, ry, rw, rh) {
+    const U = this.api.util;
+    const nx = U.clamp(cx, rx, rx + rw);
+    const ny = U.clamp(cy, ry, ry + rh);
+    return U.dist(cx, cy, nx, ny) <= cr;
+  },
 
   burst(x, y, col, n, spd, life) {
     for (let i = 0; i < n; i++) {
@@ -754,6 +777,7 @@ const Game = {
 
   smash(o) {
     o.dead = true;
+    o.scored = true;
     const api = this.api;
     api.addScore(40 + this.combo * 5);
     this.popup(o.x - this.cam() + 13, o.y + 40, '+SMASH', this.C.snow, true);
@@ -831,9 +855,9 @@ const Game = {
 
   addOb(type, beat) {
     const wx = this.PLX + this.SPD * beat * this.BEAT;
-    if (type === 'wall') this.obstacles.push({ type, x: wx, w: 26, y: this.GY - 150, h: 150, dead: false, scored: false, flash: 0 });
-    else if (type === 'ceiling') this.obstacles.push({ type, x: wx, w: 34, y: 40, h: this.GY - 22 - 40, dead: false, scored: false, flash: 0 });
-    else this.obstacles.push({ type, x: wx, w: 70, y: this.GY, h: 60, dead: false, scored: false, flash: 0 });
+    if (type === 'wall') this.obstacles.push({ type, x: wx, w: 26, y: this.GY - 150, h: 150, dead: false, scored: false, hit: false, cleared: false, flash: 0 });
+    else if (type === 'ceiling') this.obstacles.push({ type, x: wx, w: 34, y: 40, h: this.GY - 22 - 40, dead: false, scored: false, hit: false, cleared: false, flash: 0 });
+    else this.obstacles.push({ type, x: wx, w: 70, y: this.GY, h: 60, dead: false, scored: false, hit: false, cleared: false, fell: false, flash: 0 });
   },
 
   update(dt) {
@@ -855,12 +879,12 @@ const Game = {
     for (let i = this.rings.length - 1; i >= 0; i--) {
       const q = this.rings[i];
       q.life -= dt; q.r += q.vr * dt;
-      if (q.life <= 0) this.rings.splice(i, 1);
+      if (q.life <= 0) this.rings.splice(i, 1); continue;
     }
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const q = this.popups[i];
       q.life -= dt; q.y -= 26 * dt;
-      if (q.life <= 0) this.popups.splice(i, 1);
+      if (q.life <= 0) this.popups.splice(i, 1); continue;
     }
 
     if (this.ended) {
@@ -949,29 +973,50 @@ const Game = {
 
       if (o.type === 'crevasse') {
         if (!this.falling && !this.jumping && this.py >= this.GY - this.r - 1 &&
-            px > o.x + 8 && px < o.x + o.w - 8) this.fall();
-        if (!o.scored && o.x + o.w < px - 10 && !this.falling) {
-          o.scored = true;
-          api.addScore(20 + this.combo * 3);
-          this.popup(px, this.py - 34, 'CLEAR', this.C.ice, false);
-          api.sound.tone(1200, 0.05, 'square', 0.06, 1600);
+            px > sx + 8 && px < sx + o.w - 8) {
+          o.fell = true;
+          this.fall();
+        }
+        if (!o.cleared && this.jumping && px > sx && px < sx + o.w) {
+          o.cleared = true;
+        }
+        if (!o.scored && sx + o.w < px - 10 && !this.falling) {
+          if (o.cleared && !o.fell && !o.hit) {
+            o.scored = true;
+            api.addScore(20 + this.combo * 3);
+            this.popup(px, this.py - 34, 'CLEAR', this.C.ice, false);
+            api.sound.tone(1200, 0.05, 'square', 0.06, 1600);
+          }
         }
       } else {
-        const rect = { x: sx, y: o.y, w: o.w, h: o.h };
-        const circ = { x: px, y: py, r: pr };
-        if (U.circleHit(rect, circ)) {
+        const hit = this.circleRect(px, py, pr, sx, o.y, o.w, o.h);
+        if (hit) {
           if (o.type === 'wall') {
-            if (this.state === 'mega') this.smash(o);
-            else { this.hurt(sx + o.w / 2, py); o.dead = true;
+            if (this.state === 'mega') {
+              this.smash(o);
+            } else {
+              o.hit = true;
+              this.hurt(sx + o.w / 2, py);
+              o.dead = true;
               this.burst(sx + o.w / 2, py, this.C.ice, 10, 150, 0.4);
             }
           } else {
-            this.hurt(sx + o.w / 2, Math.max(o.y, py - 10));
+            if (this.state === 'petit' && pr <= 9) {
+              // 極小なら天井に当たらない想定
+            } else {
+              o.hit = true;
+              this.hurt(sx + o.w / 2, Math.max(o.y, py - 10));
+            }
+          }
+        } else {
+          if (o.type === 'ceiling' && this.state === 'petit' && pr <= 10 &&
+              sx + o.w > px - pr - 4 && sx < px + pr + 4) {
+            o.cleared = true;
           }
         }
-        if (!o.scored && sx + o.w < px - pr - 4) {
-          o.scored = true;
-          if (this.state === 'petit' || this.inv <= 0) {
+        if (o.type === 'ceiling' && !o.scored && sx + o.w < px - pr - 4) {
+          if (o.cleared && !o.hit) {
+            o.scored = true;
             api.addScore(20 + this.combo * 3);
             this.popup(px, this.py - 34, 'SLIP', this.C.ice, false);
             api.sound.tone(1100, 0.05, 'square', 0.06, 1500);
