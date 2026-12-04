@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261203-190837-local-llm", "title": "もりもり連鎖クエスト", "summary": "幾何学仕立ての森を駆け巡るミニRPG！敵を弾き飛ばして大連鎖を巻き起こし、3分間でハイスコアを目指せ。", "rules": ["画面に指を置いたまま動かす（ドラッグ）と、幾何学の獣（勇者）が全方向へ自在に移動します。", "自分より弱い敵に体当たりして撃破！倒した敵は後方へ弾け飛び、他の敵を巻き込む大連鎖アタックに発展します。", "敵を倒して経験値を集めるとレベルアップし、最大HPと攻撃力・弾き飛ばし力がアップします。", "格上の敵にそのままぶつかると大ダメージを受けますが、雑魚敵を弾き飛ばして連鎖ヒットさせれば一撃で粉砕可能です。", "制限時間3分でボスを含む森の暴走動物をどれだけ倒し、高倍率スコアを稼げるかを競います（HPが0になると終了）。"], "controls": {"スマホ": "画面に指を置いたまま動かす（ドラッグ）と、勇者キャラが指の動きに合わせて全方向に移動します。", "PC": "マウスの左ボタンを押したまま動かす（ドラッグ）、または矢印キー（WASDキー）で全方向に移動します。"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261203-190837-local-llm", "title": "もりもり連鎖クエスト", "summary": "幾何学仕立ての森を駆け巡るミニRPG！敵を弾き飛ばして大連鎖を巻き起こし、3分間でハイスコアを目指せ。", "rules": ["画面に指を置いたまま動かす（ドラッグ）と、幾何学の獣（勇者）が全方向へ自在に移動します。", "自分より弱い敵に体当たりして撃破！倒した敵は後方へ弾け飛び、他の敵を巻き込む大連鎖アタックに発展します。", "ゲームが進むにつれ、高レベルの敵やボス（熊）がより早く・頻繁に出現し、戦況が激しくなります。", "制限時間3分でボスを含む森の暴走動物をどれだけ倒し、高倍率スコアを稼げるかを競います（HPが0になると終了）。"], "controls": {"スマホ": "画面に指を置いたまま動かす（ドラッグ）と、勇者キャラが指の動きに合わせて全方向に移動します。", "PC": "マウスの左ボタンを押したまま動かす（ドラッグ）、または矢印キー（WASDキー）で全方向に移動します。"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -705,14 +705,29 @@ const Game = {
     this.combo = 0; this.chainT = 0; this.mult = 1; this.multPulse = 0;
 
     this.enemies = []; this.projs = []; this.parts = []; this.pops = []; this.rings = [];
-    this.spawnT = 0; this.bossAt = [60, 120, 165]; this.bossIdx = 0;
+    this.spawnT = 0; this.bossAt = [55, 110, 155]; this.bossIdx = 0;
+    this.eliteAt = [25, 62, 102, 142]; this.eliteIdx = 0;
     this.shake = 0; this.hurtFlash = 0; this.levelFlash = 0; this.bossFlash = 0;
 
-    this.PAL = { cream: '#F4EEDD', panel: '#EFE6CE', dark: '#264653', green: '#1B4332', mustard: '#E9C46A', vermil: '#E76F51', terra: '#F4A261', boar: '#C1440E', red: '#D1495B' };
+    this.PAL = {
+      cream: '#F4EEDD',
+      panel: '#EFE6CE',
+      dark: '#264653',
+      green: '#1B4332',
+      mustard: '#E9C46A',
+      vermil: '#E76F51',
+      terra: '#F4A261',
+      boar: '#C1440E',
+      red: '#D1495B',
+      fox: '#F28C38',
+      owl: '#7D5BA6'
+    };
     this.ETYPES = {
       1: { r: 10, col: this.PAL.terra, shape: 'circle', spd: 66, name: 'squirrel' },
       3: { r: 14, col: this.PAL.vermil, shape: 'tri', spd: 92, name: 'wolf' },
       5: { r: 18, col: this.PAL.boar, shape: 'hex', spd: 70, name: 'boar' },
+      6: { r: 13, col: this.PAL.fox, shape: 'diamond', spd: 108, name: 'fox' },
+      7: { r: 19, col: this.PAL.owl, shape: 'pent', spd: 78, name: 'owl' },
       8: { r: 26, col: this.PAL.dark, shape: 'oct', spd: 52, name: 'bear' }
     };
 
@@ -777,17 +792,19 @@ const Game = {
     const et = this.ETYPES[lv];
     const e = { lv, r: et.r, col: et.col, shape: et.shape, x: px, y: py, vx: 0, vy: 0, face: 0, seed: Math.random() * 10, dead: false, state: 'chase', st: 0, cx: 0, cy: 0 };
     if (lv === 5) { e.state = 'idle'; e.st = this.api.util.rand(0.5, 1.4); }
+    if (lv === 7) { e.state = 'chase'; e.st = this.api.util.rand(1.0, 1.8); }
     if (lv === 8) { e.state = 'chase'; e.st = this.api.util.rand(1.5, 2.5); this.bossFlash = 1.4; this.shake = Math.max(this.shake, 6); this.popup(px, py - 44, 'BOSS!', this.PAL.red, 18); this.api.sound.play('explode'); this.api.sound.tone(90, 0.5, 'sawtooth', 0.22, 45); this.ring(px, py, 'rgba(38,70,83,0.8)', 10, 0.7, 4); }
     this.enemies.push(e);
   },
 
   pickType() {
     const t = this.t, r = Math.random();
-    if (t < 12) return r < 0.88 ? 1 : 3;
-    if (t < 40) return r < 0.60 ? 1 : (r < 0.90 ? 3 : 5);
-    if (t < 85) return r < 0.45 ? 1 : (r < 0.80 ? 3 : 5);
-    if (t < 130) return r < 0.35 ? 1 : (r < 0.75 ? 3 : 5);
-    return r < 0.28 ? 1 : (r < 0.70 ? 3 : 5);
+    if (t < 12) return r < 0.86 ? 1 : 3;
+    if (t < 30) return r < 0.58 ? 1 : (r < 0.82 ? 3 : (r < 0.94 ? 5 : 6));
+    if (t < 55) return r < 0.48 ? 1 : (r < 0.74 ? 3 : (r < 0.88 ? 5 : (r < 0.96 ? 6 : 7)));
+    if (t < 90) return r < 0.38 ? 1 : (r < 0.64 ? 3 : (r < 0.82 ? 5 : (r < 0.93 ? 6 : 7)));
+    if (t < 135) return r < 0.30 ? 1 : (r < 0.55 ? 3 : (r < 0.75 ? 5 : (r < 0.90 ? 6 : 7)));
+    return r < 0.24 ? 1 : (r < 0.48 ? 3 : (r < 0.68 ? 5 : (r < 0.86 ? 6 : 7)));
   },
 
   killEnemy(e, dx, dy, speed, isChain) {
@@ -798,7 +815,7 @@ const Game = {
 
     this.combo++;
     this.chainT = 1.6;
-    this.mult = Math.min(1 << this.combo, 16);
+    this.mult = Math.min(16, Math.pow(2, Math.min(this.combo, 4)));
     this.multPulse = 1;
 
     const base = e.lv === 8 ? 150 : e.lv * 10;
@@ -916,6 +933,11 @@ const Game = {
       this.bossIdx++;
       this.spawnEnemy(8, U.rand(A.x + 70, A.x + A.w - 70), U.rand(A.y + 70, A.y + A.h - 70));
     }
+    while (this.eliteIdx < this.eliteAt.length && this.t >= this.eliteAt[this.eliteIdx]) {
+      this.eliteIdx++;
+      const elv = (this.eliteIdx % 2 === 1) ? 6 : 7;
+      this.spawnEnemy(elv);
+    }
 
     // ---- enemies ----
     const spMul = 1 + 0.55 * (this.t / this.DUR);
@@ -950,6 +972,27 @@ const Game = {
         } else if (e.state === 'charge') {
           vx = e.vx0 * 300 * spMul; vy = e.vy0 * 300 * spMul;
           if (e.st <= 0) { e.state = 'idle'; e.st = U.rand(0.7, 1.3); }
+        }
+      } else if (e.lv === 6) {
+        const wob = Math.sin(this.t * 6.5 + e.seed * 11) * 0.85;
+        const a = ta + wob;
+        vx = Math.cos(a) * et.spd * spMul; vy = Math.sin(a) * et.spd * spMul;
+      } else if (e.lv === 7) {
+        e.st -= dt;
+        if (e.state === 'chase') {
+          vx = Math.cos(ta) * et.spd * spMul; vy = Math.sin(ta) * et.spd * spMul;
+          if (e.st <= 0) { e.state = 'aim'; e.st = 0.7; e.cx = p.x; e.cy = p.y; }
+        } else if (e.state === 'aim') {
+          e.cx = p.x; e.cy = p.y;
+          if (e.st <= 0) {
+            e.state = 'charge'; e.st = 0.75;
+            const ca = Math.atan2(e.cy - e.y, e.cx - e.x);
+            e.vx0 = Math.cos(ca); e.vy0 = Math.sin(ca);
+            this.api.sound.tone(260, 0.12, 'sawtooth', 0.09, 520);
+          }
+        } else if (e.state === 'charge') {
+          vx = e.vx0 * 270; vy = e.vy0 * 270;
+          if (e.st <= 0) { e.state = 'chase'; e.st = U.rand(1.2, 2.0); }
         }
       } else {
         e.st -= dt;
@@ -1172,6 +1215,27 @@ const Game = {
       ctx.beginPath(); ctx.moveTo(r * 0.3, r * 0.32); ctx.lineTo(r * 0.55, r * 0.55); ctx.lineTo(r * 0.42, r * 0.15); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = 'rgba(38,70,83,0.5)';
       ctx.beginPath(); ctx.arc(0, 0, r * 0.62, Math.PI * 0.6, Math.PI * 1.4); ctx.stroke();
+    } else if (shape === 'diamond') {
+      this.polyPath(ctx, 0, 0, r, 4, Math.PI / 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = this.PAL.cream;
+      ctx.beginPath(); ctx.arc(r * 0.42, 0, r * 0.3, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = this.PAL.dark;
+      ctx.beginPath(); ctx.arc(r * 0.5, -r * 0.14, r * 0.08, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.5, r * 0.14, r * 0.08, 0, 7); ctx.fill();
+      ctx.fillStyle = this.PAL.cream;
+      ctx.beginPath(); ctx.moveTo(-r * 0.18, -r * 0.34); ctx.lineTo(-r * 0.58, -r * 0.52); ctx.lineTo(-r * 0.42, -r * 0.12); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-r * 0.18, r * 0.34); ctx.lineTo(-r * 0.58, r * 0.52); ctx.lineTo(-r * 0.42, r * 0.12); ctx.closePath(); ctx.fill();
+    } else if (shape === 'pent') {
+      this.polyPath(ctx, 0, 0, r, 5, -Math.PI / 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = this.PAL.cream;
+      ctx.beginPath(); ctx.arc(r * 0.38, 0, r * 0.34, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = this.PAL.dark;
+      ctx.beginPath(); ctx.arc(r * 0.48, -r * 0.14, r * 0.09, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.48, r * 0.14, r * 0.09, 0, 7); ctx.fill();
+      ctx.fillStyle = this.PAL.mustard;
+      ctx.beginPath(); ctx.moveTo(r * 0.72, 0); ctx.lineTo(r * 0.52, -r * 0.12); ctx.lineTo(r * 0.52, r * 0.12); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(38,70,83,0.45)';
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.62, Math.PI * 0.65, Math.PI * 1.35); ctx.stroke();
     } else {
       this.polyPath(ctx, 0, 0, r, 8, Math.PI / 8); ctx.fill(); ctx.stroke();
       ctx.fillStyle = this.PAL.mustard;
@@ -1190,7 +1254,7 @@ const Game = {
   },
 
   drawEnemy(ctx, e) {
-    const blink = e.lv === 8 && e.state === 'aim' && Math.floor(this.t * 10) % 2 === 0;
+    const blink = (e.lv === 8 || e.lv === 7) && e.state === 'aim' && Math.floor(this.t * 10) % 2 === 0;
     ctx.save();
     if (blink) ctx.globalAlpha = 0.55;
     this.drawEnemyShape(ctx, e.shape, e.col, e.x, e.y, e.r, e.face, e.seed);
