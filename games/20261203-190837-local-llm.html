@@ -568,6 +568,13 @@ function startGame() {
   if (CFG.mode === "3d") {
     api.scene = new THREE.Scene();
     api.camera = new THREE.PerspectiveCamera(60, CFG.w / CFG.h, 0.1, 1000);
+    // 3D の位置を、画面上の位置（論理解像度の座標。右と下が＋）にする（v26。debug() で自機の位置を返すのに使う）
+    api.toScreen = function (p) {
+      const v = new THREE.Vector3();
+      if (p && p.isObject3D) p.getWorldPosition(v); else v.set((p && p.x) || 0, (p && p.y) || 0, (p && p.z) || 0);
+      v.project(api.camera);
+      return { x: (v.x + 1) / 2 * CFG.w, y: (1 - v.y) / 2 * CFG.h };
+    };
     api.camera.position.set(0, 5, 10); api.camera.lookAt(0, 0, 0);
   }
   try { GAME.init(api); } catch (e) { return __fail("init", e); }
@@ -631,6 +638,14 @@ __G.clockFields = function () {
   }
   return out;
 };
+// 自動テスト用：ゲームが自分の様子を返す debug()（v26。書かれていなければ null）。自機の位置・敵の数などを確かめるのに使う
+__G.debug = function () {
+  if (!GAME || typeof GAME.debug !== "function") return null;
+  try {
+    const d = GAME.debug();
+    return d && typeof d === "object" ? JSON.parse(JSON.stringify(d)) : { error: "debug() がオブジェクトを返さない" };
+  } catch (e) { return { error: String(e && e.message ? e.message : e) }; }
+};
 // 自動テスト用：ゲームの状態（Game の変数）を短い文字列に要約する。操作したときとしないときの違いを比べるのに使う
 __G.peek = function () {
   const seen = new WeakSet(); let n = 0;
@@ -686,7 +701,7 @@ const Game = {
     this.ended = false; this.done = false;
     this.endTimer = 0; this.endType = '';
 
-    this.p = { x: 240, y: 241, r: 14, hp: 100, maxHp: 100, lv: 1, xp: 0, xpNext: 5, inv: 0, face: 0, moving: false };
+    this.p = { x: 240, y: 241, r: 14, hp: 100, maxHp: 100, lv: 1, xp: 0, xpNext: 20, inv: 0, face: 0, moving: false };
     this.combo = 0; this.chainT = 0; this.mult = 1; this.multPulse = 0;
 
     this.enemies = []; this.projs = []; this.parts = []; this.pops = []; this.rings = [];
@@ -768,10 +783,11 @@ const Game = {
 
   pickType() {
     const t = this.t, r = Math.random();
-    if (t < 30) return r < 0.85 ? 1 : 3;
-    if (t < 70) return r < 0.55 ? 1 : (r < 0.9 ? 3 : 5);
-    if (t < 120) return r < 0.38 ? 1 : (r < 0.74 ? 3 : 5);
-    return r < 0.3 ? 1 : (r < 0.68 ? 3 : 5);
+    if (t < 12) return r < 0.88 ? 1 : 3;
+    if (t < 40) return r < 0.60 ? 1 : (r < 0.90 ? 3 : 5);
+    if (t < 85) return r < 0.45 ? 1 : (r < 0.80 ? 3 : 5);
+    if (t < 130) return r < 0.35 ? 1 : (r < 0.75 ? 3 : 5);
+    return r < 0.28 ? 1 : (r < 0.70 ? 3 : 5);
   },
 
   killEnemy(e, dx, dy, speed, isChain) {
@@ -820,7 +836,7 @@ const Game = {
     while (p.lv < 8 && p.xp >= p.xpNext) {
       p.xp -= p.xpNext;
       p.lv++;
-      p.xpNext = 3 + p.lv * 2;
+      p.xpNext = 12 + p.lv * 8;
       p.maxHp = 100 + (p.lv - 1) * 20;
       p.hp = p.maxHp;
       this.levelFlash = 1;
