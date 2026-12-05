@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261206-050014-local-llm-blackwell", "title": "花火奉行：夜空の一閃", "summary": "和風の夜空を縦に舞い上がる花火職人の自機で、妖怪を撃ち払いながら大花火ボスを撃破せよ。60秒の弾幕を縫って打ち上げ、制限時間内に Stage Clear だ！", "rules": ["指を置いたまま上下左右にドラッグして自機を動かし、上方向に自動で花火弾を撃つ。", "画面下から妖怪が次々と現れ、弾幕を放つ。被弾すると花火が不発になり、残機が1減る。", "画面上部に大花火ボスが出現し、左右に動きながら弾をばらまく。HP は5。", "残り時間60秒。ボスを撃破するか、時間内に全 Wave を倒せば Stage Clear。残機0または時間切れで失敗。", "ボスへのダメージは弾1発につき1。ボスに弾が当たるとその弾は消滅し、ボスHPが1減る。"], "controls": {"スマホ": "指を画面に置いたまま上下左右にドラッグして自機（花火職人）を動かす。自動で上方向に花火の弾を撃ち続ける。", "PC": "マウスでクリックしたままドラッグ、または矢印キーで自機を動かす。射撃は自動。"}, "cfg": {"mode": "2d", "w": 360, "h": 640, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261206-050014-local-llm-blackwell", "title": "花火奉行：夜空の一閃", "summary": "和風の夜空を縦に舞い上がる花火職人の自機で、妖怪を撃ち払いながら大花火ボスを撃破せよ。60秒の弾幕を縫って打ち上げ、制限時間内に Stage Clear だ！", "rules": ["指を置いたまま上下左右にドラッグして自機を動かし、上方向に自動で花火弾を撃つ。画面上から妖怪が次々と降下して現れ、弾幕を放つ。被弾すると花火が不発になり、残機が1減る。", "全3Waveの通常敵を倒すと大花火ボスが出現し、左右に動きながら弾をばらまく。HP は5で、弾1発につき1ダメージ。", "残り時間60秒。ボスを撃破するか、時間内に全Waveを倒せば Stage Clear。残機0または時間切れで失敗。"], "controls": {"スマホ": "指を画面に置いたまま上下左右にドラッグして自機（花火職人）を動かす。自動で上方向に花火の弾を撃ち続ける。", "PC": "マウスでクリックしたままドラッグ、または矢印キーで自機を動かす。射撃は自動。"}, "cfg": {"mode": "2d", "w": 360, "h": 640, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -775,6 +775,7 @@ const Game = {
     this.warnT = 0; this.bigT = 0; this.gapX = W / 2; this.bigCool = 0;
     this.shake = 0; this.flash = 0; this.clearT = 0; this.fwT = 0;
     this.hitGlow = 0;
+    this.topGlow = 0;
     this.beat = 0;
     this.last = { shot: -9, hit: -9, explode: -9, hurt: -9, over: -9, powerup: -9, clear: -9 };
 
@@ -869,38 +870,42 @@ const Game = {
     return n;
   },
 
-  // ---------- spawning（すべて画面下から出現） ----------
+  // ---------- spawning（すべて画面上から出現） ----------
   spawnYokai() {
     if (!this.api || !this.api.util) return;
     const U = this.api.util;
     const bx = U.rand(30, this.W - 30);
     this.en.push({
-      type: 'yokai', hp: 1, x: bx, baseX: bx, y: this.H + 14, vy: -U.rand(58, 76),
+      type: 'yokai', hp: 1, x: bx, baseX: bx, y: -14, vy: U.rand(58, 76),
       ty: U.rand(118, 250), rise: true, life: 0, flash: 0,
       amp: U.rand(16, 30), freq: U.rand(1.4, 2.2), ph: U.rand(0, 6.28),
       shootT: U.rand(0.9, 1.5), every: U.rand(1.5, 2.0), sc: 100, dead: false
     });
+    this.topGlow = 0.25;
   },
   spawnLantern() {
     if (!this.api || !this.api.util) return;
     const U = this.api.util;
+    const lx = U.rand(40, this.W - 40);
     this.en.push({
-      type: 'lantern', hp: 2, x: U.rand(40, this.W - 40), y: this.H + 16,
-      vy: -U.rand(44, 58), ty: U.rand(96, 210), rise: true, life: 0, flash: 0,
+      type: 'lantern', hp: 2, x: lx, y: -16,
+      vy: U.rand(44, 58), ty: U.rand(96, 210), rise: true, life: 0, flash: 0,
       vx: U.choice([-1, 1]) * U.rand(26, 40),
       shootT: U.rand(1.1, 1.7), every: U.rand(1.7, 2.1), sc: 200, dead: false
     });
+    this.topGlow = 0.25;
   },
   spawnWisp() {
     if (!this.api || !this.api.util) return;
     const U = this.api.util;
     const side = U.rand(0, 1) < 0.5 ? -1 : 1;
     this.en.push({
-      type: 'wisp', hp: 1, x: side < 0 ? -10 : this.W + 10, y: this.H + 12,
-      vx: -side * U.rand(95, 140), vy: -U.rand(120, 165),
+      type: 'wisp', hp: 1, x: side < 0 ? -10 : this.W + 10, y: -12,
+      vx: -side * U.rand(80, 120), vy: U.rand(95, 130),
       ph: U.rand(0, 6.28), life: 0, flash: 0,
       shootT: U.rand(0.7, 1.2), every: U.rand(1.3, 1.8), sc: 150, dead: false
     });
+    this.topGlow = 0.25;
   },
   spawn(type) {
     if (type === 'yokai') this.spawnYokai();
@@ -1137,13 +1142,14 @@ const Game = {
       if (e.type === 'yokai') {
         e.life += dt;
         if (e.rise) {
+          // 上から降下してくる（離脱時も下へ抜ける）
           e.y += e.vy * dt;
-          if (e.y <= e.ty) { e.y = e.ty; e.rise = false; }
+          if (e.y >= e.ty) { e.y = e.ty; e.rise = false; }
         } else {
           e.ph += e.freq * dt;
           e.x = U.clamp(e.baseX + Math.sin(e.ph) * e.amp, 10, this.W - 10);
           e.y = e.ty + Math.sin(e.life * 1.6) * 6;
-          if (e.life > 14) { e.rise = true; e.vy = -95; }
+          if (e.life > 14) { e.rise = true; e.vy = 95; }
         }
         e.shootT -= dt;
         if (e.shootT <= 0 && !e.rise && e.y > 20) {
@@ -1151,19 +1157,19 @@ const Game = {
           const a = U.angle(e.x, e.y + 8, this.p.x, this.p.y);
           this.addEB(e.x, e.y + 8, Math.cos(a) * 105, Math.sin(a) * 105, 'n');
         }
-        if (e.y < -24) { this.en.splice(i, 1); continue; }
+        if (e.y > this.H + 24 || e.y < -80) { this.en.splice(i, 1); continue; }
 
       } else if (e.type === 'lantern') {
         e.life += dt;
         if (e.rise) {
           e.y += e.vy * dt;
-          if (e.y <= e.ty) { e.y = e.ty; e.rise = false; }
+          if (e.y >= e.ty) { e.y = e.ty; e.rise = false; }
         } else {
           e.x += e.vx * dt;
           if (e.x < 16) { e.x = 16; e.vx = Math.abs(e.vx); }
           if (e.x > this.W - 16) { e.x = this.W - 16; e.vx = -Math.abs(e.vx); }
           e.y = e.ty + Math.sin(e.life * 2) * 4;
-          if (e.life > 16) { e.rise = true; e.vy = -85; }
+          if (e.life > 16) { e.rise = true; e.vy = 85; }
         }
         e.shootT -= dt;
         if (e.shootT <= 0 && !e.rise && e.y > 20) {
@@ -1173,7 +1179,7 @@ const Game = {
             this.addEB(e.x, e.y + 10, Math.cos(ang) * 100, Math.sin(ang) * 100, 'n');
           }
         }
-        if (e.y < -26) { this.en.splice(i, 1); continue; }
+        if (e.y > this.H + 26 || e.y < -80) { this.en.splice(i, 1); continue; }
 
       } else { // wisp
         e.life += dt;
@@ -1186,7 +1192,7 @@ const Game = {
           const a = U.angle(e.x, e.y, this.p.x, this.p.y);
           this.addEB(e.x, e.y, Math.cos(a) * 105, Math.sin(a) * 105, 'homing');
         }
-        if (e.x < -26 || e.x > this.W + 26 || e.y < -30 || e.y > this.H + 40) { this.en.splice(i, 1); continue; }
+        if (e.x < -26 || e.x > this.W + 26 || e.y > this.H + 40 || e.y < -80) { this.en.splice(i, 1); continue; }
       }
     }
 
@@ -1285,6 +1291,7 @@ const Game = {
     if (this.warnT > 0) this.warnT -= dt;
     if (this.bannerT > 0) this.bannerT -= dt;
     if (this.hitGlow > 0) this.hitGlow = Math.max(0, this.hitGlow - dt);
+    if (this.topGlow > 0) this.topGlow = Math.max(0, this.topGlow - dt);
 
     // --- BGM ---
     if (this.state === 'play') {
@@ -1509,6 +1516,22 @@ const Game = {
     ctx.globalAlpha = 1;
 
     ctx.restore();
+
+    // 上端から出現している合図（出現位置のインジケータ）
+    if (this.topGlow > 0) {
+      ctx.globalAlpha = Math.min(0.55, this.topGlow * 1.6);
+      ctx.fillStyle = C.green;
+      for (let i = 0; i < this.en.length; i++) {
+        const e = this.en[i];
+        if (e.dead) continue;
+        if (e.y < 26) {
+          const mx = Math.round(this.fin(e.x, 0));
+          ctx.fillRect(mx - 5, 26, 10, 3);
+          ctx.fillRect(mx - 2, 29, 4, 3);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
 
     // 命中時の画面グロー
     if (this.hitGlow > 0) {
