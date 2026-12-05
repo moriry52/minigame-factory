@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261203-190837-local-llm", "title": "もりもり連鎖クエスト", "summary": "幾何学仕立ての森を駆け巡るミニRPG！敵を弾き飛ばして大連鎖を巻き起こし、3分間でハイスコアを目指せ。", "rules": ["画面に指を置いたまま動かす（ドラッグ）と、幾何学の獣（勇者）が全方向へ自在に移動します。", "自分より弱い敵に体当たりして撃破！倒した敵は後方へ弾け飛び、他の敵を巻き込む大連鎖アタックに発展します。", "ゲームが進むにつれ、高レベルの敵やボス（熊）がより早く・頻繁に出現し、戦況が激しくなります。", "制限時間3分でボスを含む森の暴走動物をどれだけ倒し、高倍率スコアを稼げるかを競います（HPが0になると終了）。"], "controls": {"スマホ": "画面に指を置いたまま動かす（ドラッグ）と、勇者キャラが指の動きに合わせて全方向に移動します。", "PC": "マウスの左ボタンを押したまま動かす（ドラッグ）、または矢印キー（WASDキー）で全方向に移動します。"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261203-190837-local-llm", "title": "もりもり連鎖クエスト", "summary": "幾何学仕立ての森を駆け巡るミニRPG！敵を弾き飛ばして大連鎖を巻き起こし、3分間でハイスコアを目指せ。", "rules": ["画面に指を置いたまま動かす（ドラッグ）と、幾何学の獣（勇者）が全方向へ自在に移動します。", "自分より弱いまたは同じレベルの敵に体当たりして撃破します。自分より強い敵に当たるとダメージを受け、HPが0になると終了します。", "倒した敵は後方へ弾け飛び、他の敵を巻き込む連鎖アタックになり、コンボでスコア倍率が上がります。", "ゲームが進むにつれ、敵の出現間隔は短くなり、高レベルの敵の出現率が上がります。ボス（熊）は55秒・110秒・155秒に出現します。", "自分よりレベルの高い敵がいないと、一定時間後に出現します（敵が26体で満杯のときは出現しない）。", "制限時間3分で、ボスを含む森の暴走動物を倒して高倍率スコアを稼げばクリアです。HPが0になると終了します。"], "controls": {"スマホ": "画面に指を置いたまま動かす（ドラッグ）と、勇者キャラが指の動きに合わせて全方向に移動します。", "PC": "マウスの左ボタンを押したまま動かす（ドラッグ）、または矢印キー（WASDキー）で全方向に移動します。"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -705,7 +705,8 @@ const Game = {
     this.combo = 0; this.chainT = 0; this.mult = 1; this.multPulse = 0;
 
     this.enemies = []; this.projs = []; this.parts = []; this.pops = []; this.rings = [];
-    this.spawnT = 0; this.bossAt = [55, 110, 155]; this.bossIdx = 0;
+    this.spawnT = 0; this.highT = 0;
+    this.bossAt = [55, 110, 155]; this.bossIdx = 0;
     this.eliteAt = [25, 62, 102, 142]; this.eliteIdx = 0;
     this.shake = 0; this.hurtFlash = 0; this.levelFlash = 0; this.bossFlash = 0;
 
@@ -720,7 +721,8 @@ const Game = {
       boar: '#C1440E',
       red: '#D1495B',
       fox: '#F28C38',
-      owl: '#7D5BA6'
+      owl: '#7D5BA6',
+      alpha: '#A4243B'
     };
     this.ETYPES = {
       1: { r: 10, col: this.PAL.terra, shape: 'circle', spd: 66, name: 'squirrel' },
@@ -728,7 +730,8 @@ const Game = {
       5: { r: 18, col: this.PAL.boar, shape: 'hex', spd: 70, name: 'boar' },
       6: { r: 13, col: this.PAL.fox, shape: 'diamond', spd: 108, name: 'fox' },
       7: { r: 19, col: this.PAL.owl, shape: 'pent', spd: 78, name: 'owl' },
-      8: { r: 26, col: this.PAL.dark, shape: 'oct', spd: 52, name: 'bear' }
+      8: { r: 26, col: this.PAL.dark, shape: 'oct', spd: 52, name: 'bear' },
+      9: { r: 28, col: this.PAL.alpha, shape: 'oct', spd: 58, name: 'alpha' }
     };
 
     this.pines = [];
@@ -776,6 +779,11 @@ const Game = {
 
   spawnEnemy(lv, x, y) {
     if (this.enemies.length >= 26) return;
+    if (lv === 9) {
+      let alphaCount = 0;
+      for (let i = 0; i < this.enemies.length; i++) if (this.enemies[i].lv === 9) alphaCount++;
+      if (alphaCount >= 1) return;
+    }
     const A = this.ARENA;
     let px, py, tries = 0;
     if (x === undefined) {
@@ -793,7 +801,22 @@ const Game = {
     const e = { lv, r: et.r, col: et.col, shape: et.shape, x: px, y: py, vx: 0, vy: 0, face: 0, seed: Math.random() * 10, dead: false, state: 'chase', st: 0, cx: 0, cy: 0 };
     if (lv === 5) { e.state = 'idle'; e.st = this.api.util.rand(0.5, 1.4); }
     if (lv === 7) { e.state = 'chase'; e.st = this.api.util.rand(1.0, 1.8); }
-    if (lv === 8) { e.state = 'chase'; e.st = this.api.util.rand(1.5, 2.5); this.bossFlash = 1.4; this.shake = Math.max(this.shake, 6); this.popup(px, py - 44, 'BOSS!', this.PAL.red, 18); this.api.sound.play('explode'); this.api.sound.tone(90, 0.5, 'sawtooth', 0.22, 45); this.ring(px, py, 'rgba(38,70,83,0.8)', 10, 0.7, 4); }
+    if (lv === 8) {
+      e.state = 'chase'; e.st = this.api.util.rand(1.5, 2.5);
+      this.bossFlash = 1.4; this.shake = Math.max(this.shake, 6);
+      this.popup(px, py - 44, 'BOSS!', this.PAL.red, 18);
+      this.api.sound.play('explode');
+      this.api.sound.tone(90, 0.5, 'sawtooth', 0.22, 45);
+      this.ring(px, py, 'rgba(38,70,83,0.8)', 10, 0.7, 4);
+    }
+    if (lv === 9) {
+      e.state = 'chase'; e.st = this.api.util.rand(1.6, 2.6);
+      this.bossFlash = 1.6; this.shake = Math.max(this.shake, 7);
+      this.popup(px, py - 48, 'ALPHA!', this.PAL.alpha, 18);
+      this.api.sound.play('explode');
+      this.api.sound.tone(70, 0.55, 'sawtooth', 0.24, 35);
+      this.ring(px, py, 'rgba(164,36,59,0.85)', 12, 0.8, 5);
+    }
     this.enemies.push(e);
   },
 
@@ -807,6 +830,37 @@ const Game = {
     return r < 0.24 ? 1 : (r < 0.48 ? 3 : (r < 0.68 ? 5 : (r < 0.86 ? 6 : 7)));
   },
 
+  higherLevelForPlayer(lv) {
+    if (lv <= 1) return 3;
+    if (lv <= 3) return 5;
+    if (lv <= 5) return 6;
+    if (lv <= 6) return 7;
+    if (lv <= 7) return 8;
+    return 9;
+  },
+
+  spawnHigherIfNeeded(dt) {
+    if (this.t <= 3 || this.ended) return;
+    const p = this.p;
+    let hasHigher = false;
+    for (let i = 0; i < this.enemies.length; i++) {
+      if (this.enemies[i].lv > p.lv) { hasHigher = true; break; }
+    }
+    if (hasHigher) {
+      this.highT = 0;
+      return;
+    }
+
+    this.highT += dt;
+    const prog = Math.min(1, this.t / this.DUR);
+    const interval = this.api.util.lerp(7, 3.5, prog);
+    if (this.highT < interval) return;
+
+    this.highT = 0;
+    const lv = this.higherLevelForPlayer(p.lv);
+    this.spawnEnemy(lv);
+  },
+
   killEnemy(e, dx, dy, speed, isChain) {
     if (e.dead) return;
     e.dead = true;
@@ -818,7 +872,7 @@ const Game = {
     this.mult = Math.min(16, Math.pow(2, Math.min(this.combo, 4)));
     this.multPulse = 1;
 
-    const base = e.lv === 8 ? 150 : e.lv * 10;
+    const base = e.lv === 9 ? 200 : (e.lv === 8 ? 150 : e.lv * 10);
     let pts = base * this.mult;
     if (isChain) pts += 25 * this.combo;
     this.api.addScore(pts);
@@ -829,7 +883,7 @@ const Game = {
     this.burst(e.x, e.y, e.col, 10, 150, 0.5);
     this.burst(e.x, e.y, this.PAL.cream, 5, 90, 0.4);
     this.ring(e.x, e.y, 'rgba(38,70,83,0.55)', e.r * 0.5, 0.35, 2);
-    this.shake = Math.max(this.shake, e.lv === 8 ? 9 : 3);
+    this.shake = Math.max(this.shake, e.lv === 8 || e.lv === 9 ? 9 : 3);
 
     const a = Math.atan2(dy, dx);
     const spd = Math.max(260, speed * (isChain ? 0.92 : 1));
@@ -877,7 +931,7 @@ const Game = {
     this.combo = 0; this.chainT = 0; this.mult = 1;
     this.shake = Math.max(this.shake, 8);
     const a = Math.atan2(p.y - e.y, p.x - e.x);
-    const kb = e.lv === 8 ? 300 : 210;
+    const kb = e.lv === 8 || e.lv === 9 ? 300 : 210;
     p.x = this.api.util.clamp(p.x + Math.cos(a) * kb * 0.13, this.ARENA.x + p.r, this.ARENA.x + this.ARENA.w - p.r);
     p.y = this.api.util.clamp(p.y + Math.sin(a) * kb * 0.13, this.ARENA.y + p.r, this.ARENA.y + this.ARENA.h - p.r);
     this.popup(p.x, p.y - 30, '-' + dmg, this.PAL.red, 14);
@@ -939,6 +993,9 @@ const Game = {
       this.spawnEnemy(elv);
     }
 
+    // ---- guarantee at least one enemy stronger than the player ----
+    this.spawnHigherIfNeeded(dt);
+
     // ---- enemies ----
     const spMul = 1 + 0.55 * (this.t / this.DUR);
     for (let i = this.enemies.length - 1; i >= 0; i--) {
@@ -994,6 +1051,23 @@ const Game = {
           vx = e.vx0 * 270; vy = e.vy0 * 270;
           if (e.st <= 0) { e.state = 'chase'; e.st = U.rand(1.2, 2.0); }
         }
+      } else if (e.lv === 9) {
+        e.st -= dt;
+        if (e.state === 'chase') {
+          vx = Math.cos(ta) * et.spd * spMul; vy = Math.sin(ta) * et.spd * spMul;
+          if (e.st <= 0) { e.state = 'aim'; e.st = 0.9; e.cx = p.x; e.cy = p.y; }
+        } else if (e.state === 'aim') {
+          e.cx = p.x; e.cy = p.y;
+          if (e.st <= 0) {
+            e.state = 'charge'; e.st = 0.95;
+            const ca = Math.atan2(e.cy - e.y, e.cx - e.x);
+            e.vx0 = Math.cos(ca); e.vy0 = Math.sin(ca);
+            this.api.sound.tone(120, 0.2, 'sawtooth', 0.13, 260);
+          }
+        } else if (e.state === 'charge') {
+          vx = e.vx0 * 245; vy = e.vy0 * 245;
+          if (e.st <= 0) { e.state = 'chase'; e.st = U.rand(1.7, 2.7); }
+        }
       } else {
         e.st -= dt;
         if (e.state === 'chase') {
@@ -1025,6 +1099,8 @@ const Game = {
         } else this.hurtPlayer(e);
       }
     }
+
+    if (this.ended) return;
 
     // separation
     for (let i = 0; i < this.enemies.length; i++) for (let j = i + 1; j < this.enemies.length; j++) {
@@ -1254,7 +1330,7 @@ const Game = {
   },
 
   drawEnemy(ctx, e) {
-    const blink = (e.lv === 8 || e.lv === 7) && e.state === 'aim' && Math.floor(this.t * 10) % 2 === 0;
+    const blink = (e.lv === 8 || e.lv === 9 || e.lv === 7) && e.state === 'aim' && Math.floor(this.t * 10) % 2 === 0;
     ctx.save();
     if (blink) ctx.globalAlpha = 0.55;
     this.drawEnemyShape(ctx, e.shape, e.col, e.x, e.y, e.r, e.face, e.seed);
@@ -1422,6 +1498,21 @@ const Game = {
     ctx.fillText('DRAG / WASD', this.W - 10, by + 17);
     ctx.fillText('CHAIN = x2 x4 x8!', this.W - 10, by + 32);
     ctx.textAlign = 'left';
+  },
+
+  debug() {
+    if (!this.p || !this.enemies) {
+      return {
+        player: null,
+        enemies: null,
+        score: 0
+      };
+    }
+    return {
+      player: { x: this.p.x, y: this.p.y },
+      enemies: this.enemies.length,
+      score: this.api && this.api.score ? this.api.score : 0
+    };
   }
 };
 // ===== ここまで =====
