@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261204-190709-local-llm", "title": "軌道反転：星屑コンボ 3D", "summary": "宇宙の貨物庫で、3次元の立方体盤面上に落ちる星屑を手前層のスライドや回転で動かし、重力反転で連鎖を誘発する3分間のスコアアタック。", "rules": ["3x3x3の立方体盤面（27マス）に星屑が落下し、縦・横・奥行きに同じ色の星屑を3つ揃えて消します。", "手前層の星屑をスライドさせると重力に従って奥へ落下・整列し、連鎖消しを狙えます。", "重力反転は最大3回まで使用可能で、星屑が上下反対側へ落下して新しい揃えの可能性が生まれます。", "180秒間星屑を消し続けてハイスコアを目指しますが、盤面が全て埋まるとゲームオーバーになります。"], "controls": {"スマホ": "画面をさっと払う（スワイプ）と手前層の星屑がその方向へスライドし、画面をタップすると盤面が45度回転（指を置いたまま動かすと自由回転）、右上ボタンをタップすると重力反転します。", "PC": "矢印キーで手前層の星屑をスライドし、画面クリックで盤面を45度回転（マウスドラッグで自由回転）、Bキーまたは右上ボタンのクリックで重力反転します。"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "タップ/スワイプ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261204-190709-local-llm", "title": "軌道反転：星屑コンボ 3D", "summary": "宇宙の貨物庫で、3次元の立方体盤面上に落ちる星屑を手前層のスライドや回転で動かし、重力反転で連鎖を誘発する3分間のスコアアタック。", "rules": ["3x3x3（27マス）の立方体盤面に星屑が次々と落下し、縦・横・奥行きのいずれか一直線に同色の星屑が3つ並ぶと消える。", "得点は「消した個数 × 10 × コンボ数」。消しが続くとコンボが加算され、2连锁以上で『コンボ ×n』表示が出る。", "星屑 alongside で灰色のダスト（障害物）も落下する。ダストは同色を3つ揃えても消えず、そのまま盤面に残ってマス数をふさぐ（初回は7秒頃、以降は10〜14秒前後の間隔で、時間が経つほど確率・頻度が増える）。", "盤面が27マスすべて埋まると（または落下口の最上段が埋まって星屑が生成できなくなると）ゲームオーバー。", "重力反転は最大3回まで使用可能。使うと重力が上下反転し、星屑が反対側へ落ち直して整列する（反転直後は0.6秒のクールダウン、残り回数はHUDの星マークで表示）。", "180秒 survived するとゲームクリアとなりスコアが確定する。残り30秒を切ると警告音が鳴り、タイマーが赤く点滅する。"], "controls": {"スマホ": "指を画面に置いて動かす（ドラッグ）と、自機と手前層（z=0）の星屑が同じ方向・同じ量だけスライドする。1セル分以上動くと格子に反映され、重力で整列して消し判定が入る。素早いスワイプは1セル分スライドとして処理される。軽くタップすると盤面が45度回転（右上ボタン上でのタップは回転しない）。右上の『重力反転』ボタンをタップ", "PC": "マウスドラッグまたは矢印キー（左右上下）で自機と手前層の星屑をスライドする（1セル動くと整列・消し判定）。画面クリックで盤面が45度回転、Bキーまたは右上『重力反転』ボタンのクリックで重力反転する。"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -705,8 +705,14 @@ const Game = {
     this.gravity = 1;
     this.flips = 3;
 
-    // プレイヤーの操作カーソル（手前層 z=0 のマス）
-    this.cursor = { x: 1, y: 1 };
+    // 自機（手前層の真前に浮かぶ導き手）。盤面座標（x,y:0..2, z=-0.75）で動く
+    this.player = { x: 1, y: 1, z: -0.75, tx: 1, ty: 1 };
+    this.pTrail = [];
+    this.trailT = 0;
+
+    // 手前層（z=0）ごとのスライド量（セル単位・視覚オフセット）
+    this.layer = { x: 0, y: 0 };
+    this.slideAcc = { x: 0, y: 0 };
 
     this.rotAngle = 0;
     this.rotTarget = 0;
@@ -715,7 +721,7 @@ const Game = {
     this.comboT = 0;
     this.shake = 0;
     this.flash = 0;
-    this.hintT = 8;
+    this.hintT = 9;
 
     this.spawnT = 1.6;
     this.denyT = 0;
@@ -735,20 +741,14 @@ const Game = {
     this.stars = [];
     this.geo = [];
 
-    this._lastTap = false;
     this._lastB = false;
-    this._lastL = false;
-    this._lastR = false;
-    this._lastU = false;
-    this._lastD = false;
     this._lastSw = null;
     this._flipCooldown = 0;
 
     this._ptrStart = null;
     this._ptrLast = null;
     this._ptrDist = 0;
-    this._dragged = false;
-    this._dragIgnoreT = 0;
+    this._dragging = false;
 
     for (let i = 0; i < 40; i++) {
       this.stars.push({
@@ -950,19 +950,18 @@ const Game = {
     this.api.sound.play('select');
   },
 
+  // 手前層（z=0）を1セル分スライド（スワイプ・ボタン用。ドラッグでも同じ経路を使う）
   doSlide(dir) {
-    // 矢印/スワイプ入力でカーソルを画面見た目通りに移動
-    if (dir === 'left') {
-      this.cursor.x = Math.max(0, this.cursor.x - 1);
-    } else if (dir === 'right') {
-      this.cursor.x = Math.min(2, this.cursor.x + 1);
-    } else if (dir === 'up') {
-      this.cursor.y = Math.min(2, this.cursor.y + 1); // 3D project: y大 = 画面上
-    } else if (dir === 'down') {
-      this.cursor.y = Math.max(0, this.cursor.y - 1); // 3D project: y小 = 画面下
-    }
+    if (this.state !== 'play') return;
 
-    // 表層 (z=0) の星屑全体をスワイプ方向にスライド
+    let dx = 0;
+    let dy = 0;
+    if (dir === 'left') dx = -1;
+    else if (dir === 'right') dx = 1;
+    else if (dir === 'up') dy = 1;      // 盤面y大＝画面上
+    else if (dir === 'down') dy = -1;   // 盤面y小＝画面下
+    if (!dx && !dy) return;
+
     const layer = [];
     for (let x = 0; x < 3; x++) {
       for (let y = 0; y < 3; y++) {
@@ -971,50 +970,22 @@ const Game = {
       }
     }
 
-    if (layer.length) {
-      for (const p of layer) {
-        this.grid[this.idx(p.x, p.y, 0)] = null;
-        p.slideFromX = p.x;
-        p.slideFromY = p.y;
-      }
-
-      for (const p of layer) {
-        if (dir === 'left') p.x = (p.x + 2) % 3;
-        else if (dir === 'right') p.x = (p.x + 1) % 3;
-        else if (dir === 'up') p.y = (p.y + 1) % 3;
-        else if (dir === 'down') p.y = (p.y + 2) % 3;
-        p.slideT = 0.18;
-      }
-
-      for (const p of layer) {
-        this.grid[this.idx(p.x, p.y, 0)] = p;
-      }
+    for (const p of layer) {
+      this.grid[this.idx(p.x, p.y, 0)] = null;
     }
+    for (const p of layer) {
+      p.x = (p.x + dx + 3) % 3;
+      p.y = (p.y + dy + 3) % 3;
+      this.grid[this.idx(p.x, p.y, 0)] = p;
+    }
+
+    this.layer.x -= dx;
+    this.layer.y -= dy;
+    this.slideAcc.x = 0;
+    this.slideAcc.y = 0;
 
     this.api.sound.tone(520, 0.07, 'triangle', 0.22, 700);
     this.settle();
-  },
-
-  isStrongInwardSwipe(dir) {
-    if (!this._ptrStart) return false;
-
-    const sx = this._ptrStart.x;
-    const sy = this._ptrStart.y;
-    const ex = this.api.input.pointer.x;
-    const ey = this.api.input.pointer.y;
-
-    const dist = this.U.dist(sx, sy, ex, ey);
-    if (dist < 60) return false;
-
-    const edge = 90;
-    const outside =
-      sx < edge || sx > this.W - edge ||
-      sy < edge || sy > this.H - edge;
-    if (!outside) return false;
-
-    const startD = this.U.dist(sx, sy, this.W / 2, this.H / 2);
-    const endD = this.U.dist(ex, ey, this.W / 2, this.H / 2);
-    return endD < startD - 20;
   },
 
   doFlip() {
@@ -1083,9 +1054,6 @@ const Game = {
       vy: 0,
       vOff: top - target,
       idle: 0,
-      slideT: 0,
-      slideFromX: null,
-      slideFromY: null,
       popT: 0,
       rot: this.U.rand(0, 6.28)
     };
@@ -1123,9 +1091,6 @@ const Game = {
       vy: 0,
       vOff: top - target,
       idle: 0,
-      slideT: 0,
-      slideFromX: null,
-      slideFromY: null,
       popT: 0,
       rot: this.U.rand(0, 6.28)
     };
@@ -1160,6 +1125,20 @@ const Game = {
     } catch (e) {}
   },
 
+  // 盤面座標（セル単位）での移動量。指の動き・矢印キーの両方到这里で合流する
+  moveBoard(dx, dy) {
+    if (this.state !== 'play') return;
+    const pl = this.player;
+    pl.tx = this.U.clamp(pl.tx + dx, 0, 2);
+    pl.ty = this.U.clamp(pl.ty + dy, 0, 2);
+
+    // 手前層も同じ量だけスライドする（指でつかんで動かす感じ）
+    this.layer.x += dx;
+    this.layer.y += dy;
+    this.slideAcc.x += dx;
+    this.slideAcc.y += dy;
+  },
+
   update(dt) {
     const api = this.api;
     const inp = api.input;
@@ -1172,7 +1151,6 @@ const Game = {
     if (this.denyT > 0) this.denyT -= dt;
     if (this.hintT > 0) this.hintT -= dt;
     if (this.comboT > 0) this.comboT -= dt;
-    if (this._dragIgnoreT > 0) this._dragIgnoreT -= dt;
     if (this._flipCooldown > 0) this._flipCooldown -= dt;
 
     for (let i = this.parts.length - 1; i >= 0; i--) {
@@ -1238,15 +1216,16 @@ const Game = {
       }
     }
 
+    // ---- 入力（ドラッグ操作）----
     const ptr = inp.pointer;
 
     if (ptr.pressed) {
       this._ptrStart = { x: ptr.x, y: ptr.y };
       this._ptrLast = { x: ptr.x, y: ptr.y };
       this._ptrDist = 0;
-      this._dragged = false;
+      this._dragging = false;
 
-      // HUD反転ボタンを直接タップした場合のサポート
+      // 右上の重力反転ボタンを直接タップした場合
       if (ptr.y < 58 && ptr.x > 380) {
         this.doFlip();
       }
@@ -1254,69 +1233,97 @@ const Game = {
 
     if (ptr.down) {
       if (this._ptrLast) {
-        const d = this.U.dist(this._ptrLast.x, this._ptrLast.y, ptr.x, ptr.y);
-        this._ptrDist += d;
-        if (this._ptrDist > 12) {
-          this._dragged = true;
-          this._dragIgnoreT = 0.18;
-        }
+        this._ptrDist += this.U.dist(this._ptrLast.x, this._ptrLast.y, ptr.x, ptr.y);
       }
       this._ptrLast = { x: ptr.x, y: ptr.y };
 
-      if (this._dragged) {
-        this.rotTarget += ptr.dx * 0.012;
-        this.rotTarget += ptr.dy * 0.004;
+      if (this._ptrDist > 10) this._dragging = true;
+
+      if (this._dragging) {
+        // 指の移動量をそのまま盤面移動量にする（指で自機が隠れない）
+        const kx = 3 / 210;
+        const ky = 3 / 150;
+        this.moveBoard((ptr.dx || 0) * kx, -(ptr.dy || 0) * ky);
       }
     } else {
-      if (this._ptrLast && !this._ptrStart) {
-        this._ptrStart = this._ptrLast;
-      }
       this._ptrLast = null;
+      this._dragging = false;
     }
 
-    // タップで回転
-    if (inp.tap && !this._lastTap) {
-      if (!this._dragged && this._dragIgnoreT <= 0) {
-        if (!(inp.pointer.y < 58 && inp.pointer.x > 380)) {
-          this.doRotate45();
-        }
+    // 矢印キーでも4方向に動かせる
+    let kx = 0;
+    let ky = 0;
+    if (inp.left) kx -= 1;
+    if (inp.right) kx += 1;
+    if (inp.up) ky += 1;
+    if (inp.down) ky -= 1;
+    if (kx || ky) {
+      const sp = 2.4 * dt;
+      this.moveBoard(kx * sp, ky * sp);
+    }
+
+    // スワイプでも1セルスライド（補助）
+    if (inp.swipe && inp.swipe !== this._lastSw) {
+      this.doSlide(inp.swipe);
+    }
+    this._lastSw = inp.swipe;
+
+    // タップ（動かずに押した）で盤面を45度回転
+    if (inp.tap && !this._dragging) {
+      if (!(inp.pointer.y < 58 && inp.pointer.x > 380)) {
+        this.doRotate45();
       }
     }
-    this._lastTap = inp.tap;
 
     if (inp.bPressed && !this._lastB) {
       this.doFlip();
     }
     this._lastB = inp.bPressed;
 
-    if (inp.leftPressed && !this._lastL) {
-      this.doSlide('left');
-    }
-    this._lastL = inp.leftPressed;
+    // ---- 自機の追従と軌跡 ----
+    const pl = this.player;
+    const pk = Math.min(1, dt * 16);
+    pl.x += (pl.tx - pl.x) * pk;
+    pl.y += (pl.ty - pl.y) * pk;
 
-    if (inp.rightPressed && !this._lastR) {
-      this.doSlide('right');
+    this.trailT -= dt;
+    if (this.trailT <= 0) {
+      this.trailT = 0.035;
+      this.pTrail.push({ x: pl.x, y: pl.y, t: 0.4 });
+      if (this.pTrail.length > 14) this.pTrail.shift();
     }
-    this._lastR = inp.rightPressed;
-
-    if (inp.upPressed && !this._lastU) {
-      this.doSlide('up');
+    for (let i = this.pTrail.length - 1; i >= 0; i--) {
+      this.pTrail[i].t -= dt;
+      if (this.pTrail[i].t <= 0) this.pTrail.splice(i, 1);
     }
-    this._lastU = inp.upPressed;
 
-    if (inp.downPressed && !this._lastD) {
-      this.doSlide('down');
-    }
-    this._lastD = inp.downPressed;
-
-    if (inp.swipe && inp.swipe !== this._lastSw) {
-      if (this.isStrongInwardSwipe(inp.swipe)) {
-        this.doFlip();
-      } else {
-        this.doSlide(inp.swipe);
+    // ---- 手前層のスライド確定（1セル超えたら格子に反映）----
+    let moved = false;
+    let guard = 0;
+    while ((this.layer.x >= 0.5 || this.layer.x <= -0.5 || this.layer.y >= 0.5 || this.layer.y <= -0.5) && guard++ < 6) {
+      const sx = this.layer.x >= 0.5 ? 1 : (this.layer.x <= -0.5 ? -1 : 0);
+      const sy = this.layer.y >= 0.5 ? 1 : (this.layer.y <= -0.5 ? -1 : 0);
+      const layer = [];
+      for (let x = 0; x < 3; x++) {
+        for (let y = 0; y < 3; y++) {
+          const p = this.grid[this.idx(x, y, 0)];
+          if (p) layer.push(p);
+        }
       }
+      for (const p of layer) this.grid[this.idx(p.x, p.y, 0)] = null;
+      for (const p of layer) {
+        p.x = (p.x + sx + 3) % 3;
+        p.y = (p.y + sy + 3) % 3;
+        this.grid[this.idx(p.x, p.y, 0)] = p;
+      }
+      this.layer.x -= sx;
+      this.layer.y -= sy;
+      moved = true;
     }
-    this._lastSw = inp.swipe;
+    if (moved) {
+      this.settle();
+      this.api.sound.tone(430, 0.05, 'triangle', 0.14, 560);
+    }
 
     const prog = this.elapsed / 180;
 
@@ -1347,8 +1354,6 @@ const Game = {
 
     for (let i = this.pieces.length - 1; i >= 0; i--) {
       const p = this.pieces[i];
-
-      if (p.slideT > 0) p.slideT -= dt;
 
       if (p.state === 'fall') {
         p.vy += 2600 * dt;
@@ -1464,36 +1469,62 @@ const Game = {
     ctx.restore();
   },
 
-  drawCursor(ctx) {
-    const curP = this.project(this.cursor.x, this.cursor.y, 0);
-    const pulse = 1 + Math.sin(this.api.time * 6) * 0.1;
-    const r = 22 * pulse;
+  drawPlayer(ctx) {
+    const t = this.api.time;
+
+    // 軌跡
+    for (let i = 0; i < this.pTrail.length; i++) {
+      const tr = this.pTrail[i];
+      const s = this.project(tr.x, tr.y, this.player.z);
+      const a = Math.max(0, tr.t / 0.4);
+      ctx.globalAlpha = a * 0.35;
+      ctx.fillStyle = '#FFE66D';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 3 + a * 5, 0, 6.29);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    const s = this.project(this.player.x, this.player.y, this.player.z);
+    const pulse = 1 + Math.sin(t * 6) * 0.09;
 
     ctx.save();
-    ctx.translate(curP.x, curP.y);
+    ctx.translate(s.x, s.y);
 
-    // 外枠（レティクル）
+    // グロー
+    const gr = ctx.createRadialGradient(0, 0, 2, 0, 0, 30 * pulse);
+    gr.addColorStop(0, 'rgba(255,230,109,0.55)');
+    gr.addColorStop(1, 'rgba(255,230,109,0)');
+    ctx.fillStyle = gr;
+    ctx.beginPath();
+    ctx.arc(0, 0, 30 * pulse, 0, 6.29);
+    ctx.fill();
+
+    // 外輪
     ctx.strokeStyle = '#FFE66D';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.arc(0, 0, 19 * pulse, 0, 6.29);
     ctx.stroke();
 
-    // コーナーガイド
-    ctx.strokeStyle = '#FFFFFF';
+    // 回転する角丸ガイド
+    ctx.save();
+    ctx.rotate(t * 1.2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
     ctx.lineWidth = 2;
-    const d = r + 4;
-    const arm = 6;
-    // top-left
+    const d = 24 * pulse;
+    const arm = 7;
     ctx.beginPath();
     ctx.moveTo(-d + arm, -d); ctx.lineTo(-d, -d); ctx.lineTo(-d, -d + arm);
-    // top-right
     ctx.moveTo(d - arm, -d); ctx.lineTo(d, -d); ctx.lineTo(d, -d + arm);
-    // bot-left
     ctx.moveTo(-d + arm, d); ctx.lineTo(-d, d); ctx.lineTo(-d, d - arm);
-    // bot-right
     ctx.moveTo(d - arm, d); ctx.lineTo(d, d); ctx.lineTo(d, d - arm);
     ctx.stroke();
+    ctx.restore();
+
+    // 中心の星
+    ctx.rotate(Math.sin(t * 2) * 0.2);
+    this.poly(ctx, this.shapePts(2, 9 * pulse), '#FFFFFF', '#FFE66D', 1.5);
 
     ctx.restore();
   },
@@ -1669,26 +1700,23 @@ const Game = {
     for (const p of list) {
       let px = p.x;
       let py = p.y;
-      let pz = p.z;
+      const pz = p.z;
+
+      if (pz === 0) {
+        px += this.layer.x;
+        py += this.layer.y;
+      }
 
       if (p.state === 'fall' || p.state === 'idle') {
         py += p.vOff;
-      }
-
-      if (p.slideT > 0 && p.slideFromX !== null && p.slideFromY !== null) {
-        const k = Math.max(0, Math.min(1, p.slideT / 0.18));
-        const e = 1 - k * k * (3 - 2 * k);
-        px = U.lerp(p.slideFromX, p.x, e);
-        py = U.lerp(p.slideFromY, p.y, e);
       }
 
       const s = this.project(px, py, pz);
       this.drawPiece(ctx, p, s.x, s.y, 1, 1);
     }
 
-    // 操作カーソルの描画
     if (this.state === 'play') {
-      this.drawCursor(ctx);
+      this.drawPlayer(ctx);
     }
 
     for (const r of this.rings) {
@@ -1744,21 +1772,21 @@ const Game = {
       ctx.globalAlpha = 1;
     }
 
-    // わかりやすい操作ガイド表示
+    // 操作ガイド
     if (this.state === 'play') {
       ctx.textAlign = 'center';
       ctx.fillStyle = '#EAEAEA';
       ctx.font = 'bold 13px "Hiragino Kaku Gothic ProN", sans-serif';
       if (api.isTouch) {
-        ctx.fillText('スワイプ: カーソル移動&星屑スライド', 240, 442);
+        ctx.fillText('指でドラッグ：自機と手前層の星屑をスライド', 240, 442);
         ctx.font = '12px "Hiragino Kaku Gothic ProN", sans-serif';
         ctx.fillStyle = '#8A9BAE';
-        ctx.fillText('タップ: 盤面回転 / 右上アイコン: 重力反転', 240, 462);
+        ctx.fillText('タップ：盤面回転 / 右上ボタン：重力反転', 240, 462);
       } else {
-        ctx.fillText('矢印キー: カーソル移動&星屑スライド', 240, 442);
+        ctx.fillText('ドラッグ or 矢印キー：自機と手前層の星屑をスライド', 240, 442);
         ctx.font = '12px "Hiragino Kaku Gothic ProN", sans-serif';
         ctx.fillStyle = '#8A9BAE';
-        ctx.fillText('クリック: 45°回転 / ドラッグ: 自由回転 / Bキー: 重力反転', 240, 462);
+        ctx.fillText('クリック：45°回転 / Bキー：重力反転', 240, 462);
       }
     }
 
@@ -1846,7 +1874,7 @@ const Game = {
   },
 
   debug() {
-    if (!this.grid || !this.api) {
+    if (!this.grid || !this.api || !this.player) {
       return {
         player: null,
         enemies: null,
@@ -1864,10 +1892,13 @@ const Game = {
       if (typeof this.api.score === 'number') score = this.api.score;
     } catch (e) {}
 
-    const curP = this.cursor ? this.project(this.cursor.x, this.cursor.y, 0) : { x: 240, y: 240 };
+    let pos = { x: 240, y: 240 };
+    try {
+      pos = this.project(this.player.x, this.player.y, this.player.z);
+    } catch (e) {}
 
     return {
-      player: { x: curP.x, y: curP.y },
+      player: { x: pos.x, y: pos.y },
       enemies: enemies,
       score: Math.floor(score)
     };
