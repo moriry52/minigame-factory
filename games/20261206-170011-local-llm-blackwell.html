@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261206-170011-local-llm-blackwell", "title": "ウチサマよけ爆弾", "summary": "宇宙ステーションの居住デッキを暴走ロボット掃除機が次々と横切っていく。ワンボタンで踏み潰すか避けるかを瞬時に判断し、生き残る時間を競う約3分の反射神経ゲーム。", "rules": ["床を右から左へ自動で走るロボット掃除機を、タップ1発で踏み潰す。", "赤く光っているロボットは暴走爆発タイプ。点滅（約1.2〜2秒）中にタップすると制圧でき、点滅終了後に放置すると左端到达時に爆発する。", "暴走タイプは点滅中（2秒以内）にタップすると制圧して潰せる。点滅終了後にタップすると即爆発する。", "通常ロボットを放置しても無害で、左端を越えると消滅する。暴走ロボットを放置すると左端到达時に爆発し、画面が揺れて接触死判定が半径60pxに拡大する。", "暴走ロボットを潰すとスコア加算。通常ロボットは潰さなくても通過すれば無害（左端を越えれば消滅）。", "生存時間（秒）＋暴走機制圧ボーナスがスコア。接触或被弾で即ゲームオーバー。"], "controls": {"スマホ": "画面のどこでもタップ1回で、現在画面内を走行中のロボット中最右の1機を標的として踏み潰す。長押し・複数 simultaneous タップは効かない。", "PC": "スペースキーまたは左クリック1回で同様に最右のロボット1機を標的として踏み潰す。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "ワンボタン", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261206-170011-local-llm-blackwell", "title": "ウチサマよけ爆弾", "summary": "宇宙ステーションの居住デッキを暴走ロボット掃除機が次々と横切っていく。ワンボタンで踏み潰すか避けるかを瞬時に判断し、生き残る時間を競う約3分の反射神経ゲーム。", "rules": ["赤く点滅する暴走機だけを点滅中に踏み潰して制圧する。点滅終了後に踏むか放置すると大爆発し、被弾するとゲームオーバー。", "白い通常機（ウチサマ）は踏むと感電スタンと減点のペナルティを受けるため、踏まずにそのまま左端へ通過させる。", "標的がいない時の空振りでも大きな隙が生じる。暴走機を連続制圧してコンボを稼ぎ、180秒間生き残ればクリア。"], "controls": {"スマホ": "画面のどこでもタップすると、狙いを定めた標的1機を踏み潰す。", "PC": "スペースキー、Zキー、または左クリックで、狙いを定めた標的1機を踏み潰す。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "ワンボタン", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -703,20 +703,22 @@ const Game = {
     this.fx = [];
     this.rings = [];
     this.pops = [];
+    this.sparks = [];
 
     this.spawnT = 0;
     this.pass = 0;
     this.kills = 0;
     this.bonus = 0;
 
-    // ---- コンボ関連 ----
-    this.combo = 0;        // 現在の連撃数（暴走機の点滅中制圧で +1）
-    this.bestCombo = 0;    // 自己最高コンボ
-    this.comboGlow = 0;    // HUD/ポップの_flash用タイマー
+    // コンボ関連
+    this.combo = 0;
+    this.bestCombo = 0;
+    this.comboGlow = 0;
 
     this.shake = 0;
     this.stomp = null;
     this.cool = 0;
+    this.stun = 0; // ウチサマ（通常機）誤爆時の感電スタン時間
     this.dead = false;
     this.overCalled = false;
     this.endT = 0;
@@ -724,8 +726,9 @@ const Game = {
     this.bgOff = 0;
     this.wp = 0;
     this.redFlash = 0;
+    this.yellowFlash = 0;
     this.beepT = 0;
-    this.hintT = 6;
+    this.hintT = 6.5;
     this.ended = null;
 
     this.best = 0;
@@ -740,7 +743,7 @@ const Game = {
       this.bestCombo = isNaN(c) ? 0 : c;
     } catch (e) { this.bestCombo = 0; }
 
-    // 背景タイル（間隔×個数＝タイル幅でシームレスに）
+    // 背景装飾
     this.framePitch = 190;
     this.frameTile = this.framePitch * 4;
     this.lampPitch = 150;
@@ -770,15 +773,15 @@ const Game = {
   params() {
     const t = this.elapsed;
     const U = this.api.util;
-    if (t < 30) return { iv: 1.5, spd: 120, rr: 0.2, fuse: 2.0 };
-    if (t < 60) return { iv: 1.2, spd: 150, rr: 0.3, fuse: 1.8 };
-    if (t < 120) return { iv: 0.8, spd: 200, rr: 0.4, fuse: 1.5 };
+    if (t < 30) return { iv: 1.4, spd: 130, rr: 0.35, fuse: 2.0 };
+    if (t < 60) return { iv: 1.1, spd: 160, rr: 0.45, fuse: 1.8 };
+    if (t < 120) return { iv: 0.85, spd: 210, rr: 0.55, fuse: 1.5 };
     const k = U.clamp((t - 120) / 60, 0, 1);
-    return { iv: 0.5, spd: U.lerp(280, 320, k), rr: 0.5, fuse: 1.2 };
+    return { iv: 0.6, spd: U.lerp(260, 320, k), rr: 0.65, fuse: 1.25 };
   },
 
   setTotal() {
-    this.total = Math.floor(this.elapsed) + this.bonus;
+    this.total = Math.max(0, Math.floor(this.elapsed) + this.bonus);
     if (this.api) this.api.setScore(this.total);
   },
 
@@ -801,13 +804,12 @@ const Game = {
   },
 
   onomato(x, y, txt, col) {
-    const xx = Math.max(56, Math.min(x, this.W - 56));
+    const xx = Math.max(60, Math.min(x, this.W - 60));
     const yy = Math.max(70, Math.min(y, this.FLOOR - 16));
     this.fx.push({ x: xx, y: yy, t: 0, txt: txt, c: col || '#FFFFFF' });
     if (this.fx.length > 6) this.fx.shift();
   },
 
-  // COMBO×N のポップ（ロボット上部に出す）
   comboPop(x, y, n) {
     const xx = Math.max(64, Math.min(x, this.W - 64));
     const yy = Math.max(104, Math.min(y, this.FLOOR - 40));
@@ -815,7 +817,6 @@ const Game = {
     if (this.pops.length > 5) this.pops.shift();
   },
 
-  // コンボ加算（暴走機の点滅中制圧のみ）
   addCombo() {
     this.combo++;
     if (this.combo > this.bestCombo) this.bestCombo = this.combo;
@@ -823,9 +824,8 @@ const Game = {
     return this.combo;
   },
 
-  // コンボリセット（通常機の制圧・空振り・暴走機の爆発）
-  breakCombo() {
-    if (this.combo >= 2) {
+  breakCombo(reason) {
+    if (this.combo >= 2 && reason) {
       this.onomato(this.W / 2, 176, 'COMBO BREAK', '#D7CDBC');
     }
     this.combo = 0;
@@ -862,21 +862,20 @@ const Game = {
     this.saveBest();
   },
 
-  // 爆発：左端の接触帯（半径60pxに拡大した死判定）に掛かったら即死
+  // 暴走機の爆発
   explode(r, atX, atY) {
     const U = this.api.util;
     const cx = (typeof atX === 'number') ? atX : r.x + r.w / 2;
     const cy = (typeof atY === 'number') ? atY : r.y + r.h / 2;
-    this.shake = Math.min(20, this.shake + 13);
+    this.shake = Math.min(22, this.shake + 14);
     this.redFlash = Math.max(this.redFlash, 0.5);
     this.api.sound.play('explode');
     this.api.sound.tone(70, 0.35, 'sine', 0.4, 34);
-    this.burst(cx, cy, 26, ['#FF6600', '#FFAA00', '#FF2200', '#FFFFFF', '#663300'], 230, 0.6);
+    this.burst(cx, cy, 28, ['#FF6600', '#FFAA00', '#FF2200', '#FFFFFF', '#663300'], 230, 0.6);
     this.ring(cx, cy, 60, '#FF6600', 0.4);
     this.onomato(cx, cy - 34, 'ドカッ！', '#FFD08A');
 
-    // 暴走機の爆発ではコンボがリセットされる
-    this.breakCombo();
+    this.breakCombo(true);
 
     for (let i = 0; i < this.robots.length; i++) {
       const o = this.robots[i];
@@ -896,7 +895,8 @@ const Game = {
     if (U.circleHit({ x: cx, y: cy, r: 60 }, { x: 10, y: 266, r: 24 })) this.die();
   },
 
-  crush(r, byBlast) {
+  // 制圧
+  crush(r) {
     r.phase = 'crush';
     r.t = 0;
     this.kills++;
@@ -904,56 +904,117 @@ const Game = {
     this.stomp = { x: cx, y: this.FLOOR, t: 0.3 };
     this.shake = Math.min(10, this.shake + 4);
     this.api.sound.play('hit');
-    this.api.sound.tone(140, 0.12, 'square', 0.28, 60);
-    this.burst(cx, cy, 16, ['#FFFFFF', '#DDDDDD', '#99AABB', '#0066FF'], 170, 0.45);
-    this.ring(cx, cy, 40, '#2B2B2B', 0.3);
 
-    if (r.rampage) {
-      // 点滅中の暴走機を制圧 → コンボ加算、ボーナスは 50 + コンボ×10
-      const n = this.addCombo();
-      const gain = 50 + n * 10;
-      this.bonus += gain;
-      this.api.sound.play('coin');
-      this.api.sound.tone(660 + Math.min(12, n) * 45, 0.09, 'square', 0.2, 990 + Math.min(12, n) * 60);
-      this.onomato(cx, cy - 12, '制圧 +' + gain, '#FFE066');
-      this.comboPop(cx, r.y - 26, n);
-      if (n > 0 && n % 5 === 0) {
-        this.api.sound.tone(880 + n * 30, 0.16, 'triangle', 0.18, 1320);
-        this.burst(cx, r.y - 20, 12, ['#FFE066', '#FFFFFF', '#FFB43A'], 150, 0.5);
-      }
-      this.setTotal();
-    } else {
-      // 通常ロボットの制圧ではコンボがリセット
-      this.breakCombo();
-      if (!byBlast) this.onomato(cx, cy - 30, 'ドカッ！', '#FFFFFF');
+    // 点滅中の暴走機を制圧
+    const n = this.addCombo();
+    const gain = 50 + n * 10;
+    this.bonus += gain;
+    this.burst(cx, cy, 16, ['#FFAA00', '#FF3322', '#FFFFFF', '#FFE066'], 180, 0.45);
+    this.ring(cx, cy, 44, '#FF8800', 0.3);
+    this.api.sound.play('coin');
+    this.api.sound.tone(660 + Math.min(12, n) * 45, 0.09, 'square', 0.2, 990 + Math.min(12, n) * 60);
+    this.onomato(cx, cy - 14, '制圧 +' + gain, '#FFE066');
+    this.comboPop(cx, r.y - 26, n);
+
+    if (n > 0 && n % 5 === 0) {
+      this.api.sound.tone(880 + n * 30, 0.16, 'triangle', 0.2, 1320);
+      this.burst(cx, r.y - 20, 14, ['#FFE066', '#FFFFFF', '#FFB43A'], 160, 0.5);
+    }
+    this.setTotal();
+  },
+
+  // 通常機（ウチサマ）を誤って踏んでしまった時の感電ペナルティ
+  shockUchisama(r) {
+    r.phase = 'crush';
+    r.t = 0;
+    const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    this.stomp = { x: cx, y: this.FLOOR, t: 0.35 };
+    this.stun = 1.15; // 約1.15秒の感電行動不能
+    this.cool = 0.2;
+    this.shake = 12;
+    this.yellowFlash = 0.6;
+    this.bonus = Math.max(0, this.bonus - 60);
+    this.breakCombo(true);
+    this.setTotal();
+
+    this.api.sound.play('hurt');
+    this.api.sound.tone(140, 0.28, 'sawtooth', 0.3, 60);
+    this.burst(cx, cy, 22, ['#FFEE44', '#00DDFF', '#FFFFFF', '#FF8800'], 210, 0.5);
+    this.ring(cx, cy, 50, '#FFEE44', 0.35);
+    this.onomato(cx, cy - 24, '感電！ウチサマだ！', '#FFEE44');
+
+    // 電撃エフェクト生成
+    for (let i = 0; i < 8; i++) {
+      this.sparks.push({
+        x: cx, y: cy - 20,
+        tx: cx + (Math.random() - 0.5) * 80,
+        ty: cy - 30 + (Math.random() - 0.5) * 60,
+        t: 0, life: 0.3 + Math.random() * 0.2
+      });
     }
   },
 
   doStomp() {
-    if (this.dead || this.cool > 0) return;
-    this.cool = 0.15;
+    if (this.dead) return;
 
+    // スタン中は踏めない（警告ブザー）
+    if (this.stun > 0) {
+      this.api.sound.tone(180, 0.05, 'square', 0.12, 120);
+      return;
+    }
+    if (this.cool > 0) return;
+
+    // 画面内に暴走機がいる場合は、最右の暴走機を優先迎撃
+    // 暴走機がおらず通常機のみの場合は、最右の通常機が標的（＝誤爆して感電スタン）
     let target = null;
+    let rampages = [];
     for (let i = 0; i < this.robots.length; i++) {
       const r = this.robots[i];
-      if (r.phase !== 'run') continue;
-      if (!target || r.x > target.x) target = r;
+      if (r.phase === 'run' && r.rampage) rampages.push(r);
     }
+
+    if (rampages.length > 0) {
+      for (let i = 0; i < rampages.length; i++) {
+        const r = rampages[i];
+        if (!target || r.x > target.x) target = r;
+      }
+    } else {
+      for (let i = 0; i < this.robots.length; i++) {
+        const r = this.robots[i];
+        if (r.phase === 'run') {
+          if (!target || r.x > target.x) target = r;
+        }
+      }
+    }
+
+    // 標的がいない空振り：硬直スキ（0.45秒）発生＋コンボリセット（連打防止）
     if (!target) {
-      // 空振り：無音・無ペナルティ（ただしコンボはリセット）
-      this.breakCombo();
+      this.cool = 0.42;
+      this.breakCombo(false);
+      this.api.sound.tone(240, 0.07, 'sine', 0.14, 110);
+      this.onomato(this.W / 2, 220, 'スカッ！', '#B0B0B0');
       return;
     }
 
-    if (target.rampage && target.fuse <= 0) {
-      // 点滅終了後のタップ＝即爆発（コンボリセットは explode 内で扱う）
+    this.cool = 0.18;
+
+    // 通常機（ウチサマ）を踏んでしまった！ → 感電スタン
+    if (!target.rampage) {
+      this.shockUchisama(target);
+      return;
+    }
+
+    // 暴走機：点滅終了後のタップ＝即爆発
+    if (target.fuse <= 0) {
       const idx = this.robots.indexOf(target);
       if (idx >= 0) this.robots.splice(idx, 1);
-      this.onomato(target.x + target.w / 2, target.y - 26, 'まずい！', '#FF9A8A');
+      this.onomato(target.x + target.w / 2, target.y - 26, '手遅れだ！', '#FF8877');
       this.explode(target);
       return;
     }
-    this.crush(target, false);
+
+    // 暴走機：点滅中＝制圧成功！
+    this.crush(target);
   },
 
   /* ---------------- update ---------------- */
@@ -965,7 +1026,9 @@ const Game = {
 
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 34);
     if (this.redFlash > 0) this.redFlash = Math.max(0, this.redFlash - dt * 2.2);
-    if (this.cool > 0) this.cool -= dt;
+    if (this.yellowFlash > 0) this.yellowFlash = Math.max(0, this.yellowFlash - dt * 2.5);
+    if (this.cool > 0) this.cool = Math.max(0, this.cool - dt);
+    if (this.stun > 0) this.stun = Math.max(0, this.stun - dt);
     if (this.comboGlow > 0) this.comboGlow = Math.max(0, this.comboGlow - dt * 2.2);
     if (this.stomp) { this.stomp.t -= dt; if (this.stomp.t <= 0) this.stomp = null; }
 
@@ -984,12 +1047,17 @@ const Game = {
     for (let i = this.fx.length - 1; i >= 0; i--) {
       const f = this.fx[i];
       f.t += dt;
-      if (f.t > 0.35) this.fx.splice(i, 1);
+      if (f.t > 0.38) this.fx.splice(i, 1);
     }
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const p = this.pops[i];
       p.t += dt;
       if (p.t > 0.75) this.pops.splice(i, 1);
+    }
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const s = this.sparks[i];
+      s.t += dt;
+      if (s.t >= s.life) this.sparks.splice(i, 1);
     }
 
     if (this.dead) {
@@ -1025,6 +1093,7 @@ const Game = {
     const p = this.params();
     this.bgOff += p.spd * dt;
 
+    // ゲーム開始3秒以降に出現開始
     this.spawnT += dt;
     if (this.elapsed >= 3.0 && this.spawnT >= p.iv) {
       if (this.robots.length < 4) {
@@ -1045,7 +1114,6 @@ const Game = {
       r.x -= r.spd * dt;
 
       if (r.rampage) {
-        // 点滅（fuse>0）→ 点滅終了でarmed（fuse<=0）→ 左端到达で爆発
         r.fuse -= dt;
         if (r.fuse <= 0) {
           r.fuse = 0;
@@ -1059,11 +1127,11 @@ const Game = {
       if (r.x <= 0) {
         this.robots.splice(i, 1);
         if (r.rampage) {
-          // 放置した暴走機は左端で爆発（画面が揺れ、半径60pxの接触死）＝コンボリセット
+          // 放置された暴走機は左端で大爆発（接触死）
           this.explode(r, 10, 266);
           if (this.dead) return;
         } else {
-          // 通常ロボットは潰さなくても無害：左端を越えれば消滅
+          // 通常ロボットは通過で無害（成功）
           this.pass++;
           this.burst(6, r.y + r.h / 2, 6, ['#FFFFFF', '#E8D6B8', '#B08A5A'], 90, 0.35);
         }
@@ -1079,8 +1147,8 @@ const Game = {
     if (armed > 0) {
       this.beepT -= dt;
       if (this.beepT <= 0) {
-        this.beepT = 0.3;
-        this.api.sound.tone(110, 0.07, 'square', 0.10, 96);
+        this.beepT = 0.28;
+        this.api.sound.tone(110, 0.08, 'square', 0.12, 96);
       }
     } else { this.beepT = 0; }
   },
@@ -1115,6 +1183,7 @@ const Game = {
     for (let i = 0; i < this.robots.length; i++) this.drawRobot(ctx, this.robots[i]);
 
     this.drawStomp(ctx);
+    this.drawSparks(ctx);
 
     for (let i = 0; i < this.rings.length; i++) {
       const g = this.rings[i];
@@ -1151,15 +1220,40 @@ const Game = {
       ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }
+    if (this.yellowFlash > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.4, this.yellowFlash * 0.4);
+      ctx.fillStyle = '#FFEE33';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
 
     this.drawHUD(ctx);
+  },
+
+  drawSparks(ctx) {
+    if (this.sparks.length === 0) return;
+    ctx.save();
+    ctx.strokeStyle = '#FFEE33';
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < this.sparks.length; i++) {
+      const s = this.sparks[i];
+      const mx = (s.x + s.tx) / 2 + (Math.random() - 0.5) * 16;
+      const my = (s.y + s.ty) / 2 + (Math.random() - 0.5) * 16;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(mx, my);
+      ctx.lineTo(s.tx, s.ty);
+      ctx.stroke();
+    }
+    ctx.restore();
   },
 
   drawBG(ctx) {
     const W = this.W, F = this.FLOOR;
     const wallBottom = 264;
 
-    // 壁（温かみのあるクロス）
     const g = ctx.createLinearGradient(0, 0, 0, F);
     g.addColorStop(0, '#FCF5E6');
     g.addColorStop(0.55, '#F2E6CF');
@@ -1167,7 +1261,6 @@ const Game = {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, F);
 
-    // クロスの縦ストライプ
     ctx.save();
     const sp = 46;
     const off0 = ((this.bgOff * 0.16) % sp + sp) % sp;
@@ -1175,7 +1268,6 @@ const Game = {
     for (let x = -off0; x < W + sp; x += sp) ctx.fillRect(x, 0, 18, wallBottom);
     ctx.restore();
 
-    // 天井の陰
     ctx.save();
     const cg = ctx.createLinearGradient(0, 0, 0, 40);
     cg.addColorStop(0, 'rgba(70,50,30,0.30)');
@@ -1184,7 +1276,7 @@ const Game = {
     ctx.fillRect(0, 0, W, 40);
     ctx.restore();
 
-    // 吊灯りランプ（手前側・床より奥）
+    // 吊りランプ
     ctx.save();
     const lampTile = this.lampTile;
     const offL = ((this.bgOff * 0.45) % lampTile + lampTile) % lampTile;
@@ -1215,7 +1307,7 @@ const Game = {
     }
     ctx.restore();
 
-    // 壁の額装（床より十分上＝棚に見えない高さ）
+    // 額縁
     ctx.save();
     const frameTile = this.frameTile;
     const offF = ((this.bgOff * 0.3) % frameTile + frameTile) % frameTile;
@@ -1253,7 +1345,7 @@ const Game = {
     }
     ctx.restore();
 
-    // 腰壁（床の直上・ロボットより奥）
+    // 腰壁
     ctx.save();
     ctx.fillStyle = '#D9C39C';
     ctx.fillRect(0, 226, W, wallBottom - 226);
@@ -1269,7 +1361,7 @@ const Game = {
     }
     ctx.restore();
 
-    // 踢脚板（床と壁の境目を強く描いて「床」を明確にする）
+    // 巾木
     ctx.save();
     const bg2 = ctx.createLinearGradient(0, wallBottom, 0, F);
     bg2.addColorStop(0, '#9A6A3C');
@@ -1288,7 +1380,6 @@ const Game = {
     const W = this.W, H = this.H, F = this.FLOOR;
     ctx.save();
 
-    // 床（木目）
     const g = ctx.createLinearGradient(0, F, 0, H);
     g.addColorStop(0, '#C08A52');
     g.addColorStop(0.35, '#A9713C');
@@ -1296,11 +1387,9 @@ const Game = {
     ctx.fillStyle = g;
     ctx.fillRect(0, F, W, H - F);
 
-    // 手前エッジのハイライト
     ctx.fillStyle = 'rgba(255,226,178,0.45)';
     ctx.fillRect(0, F + 2, W, 3);
 
-    // 板目（斜めの継ぎ目）
     ctx.strokeStyle = 'rgba(84,50,22,0.55)';
     ctx.lineWidth = 2;
     const pp = 84;
@@ -1308,17 +1397,15 @@ const Game = {
     for (let x = -offp; x < W + pp; x += pp) {
       ctx.beginPath(); ctx.moveTo(x, F); ctx.lineTo(x - 20, H); ctx.stroke();
     }
-    // 横の板ライン
+
     ctx.strokeStyle = 'rgba(84,50,22,0.35)';
     ctx.beginPath(); ctx.moveTo(0, F + 30); ctx.lineTo(W, F + 30); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(0, F + 58); ctx.lineTo(W, F + 58); ctx.stroke();
 
-    // 床の境目（太い黒ライン）
     ctx.strokeStyle = '#2A1B10';
     ctx.lineWidth = 5;
     ctx.beginPath(); ctx.moveTo(0, F); ctx.lineTo(W, F); ctx.stroke();
 
-    // 走行レーンの光
     ctx.strokeStyle = 'rgba(255,240,210,0.45)';
     ctx.lineWidth = 2;
     const off2 = ((this.bgOff * 1.4) % 60 + 60) % 60;
@@ -1357,7 +1444,7 @@ const Game = {
       ctx.scale(1 + k * 0.7, Math.max(0.06, 1 - k * 1.1));
       ctx.translate(-cx, -(r.y + r.h));
       this.robotPath(ctx, r.x, r.y, r.w, r.h);
-      ctx.fillStyle = r.rampage ? '#FFB3A8' : '#F2F2F2';
+      ctx.fillStyle = r.rampage ? '#FFB3A8' : '#FFEE88';
       ctx.fill();
       ctx.strokeStyle = '#111111';
       ctx.lineWidth = 5;
@@ -1369,18 +1456,19 @@ const Game = {
     const blinking = r.rampage && r.fuse > 0;
     const armed = r.rampage && r.fuse <= 0;
     let body = '#FFFFFF';
-    let eye = '#0066FF';
+    let eye = '#0088FF';
+
     if (r.rampage) {
       body = '#FF3322';
       eye = '#FFE9E4';
       if (blinking) {
         const on = Math.floor(r.t / 0.1667) % 2 === 0;
         body = on ? '#FFFFFF' : '#FF3322';
-        eye = on ? '#0066FF' : '#FFE9E4';
+        eye = on ? '#0088FF' : '#FFE9E4';
       }
     }
 
-    // 床に接する影（接地感を強める）
+    // 床の影
     ctx.save();
     ctx.fillStyle = 'rgba(40,24,10,0.30)';
     ctx.beginPath();
@@ -1388,7 +1476,7 @@ const Game = {
     ctx.fill();
     ctx.restore();
 
-    // 暴走のオーラ
+    // 暴走オーラ
     if (r.rampage) {
       const pulse = 0.5 + 0.5 * Math.sin(this.wp * (armed ? 22 : 12));
       ctx.save();
@@ -1398,9 +1486,17 @@ const Game = {
       ctx.ellipse(cx, cy, r.w * 0.85, r.h * 1.1, 0, 0, 6.283);
       ctx.fill();
       ctx.restore();
+    } else {
+      // 通常機（ウチサマ）：無害サインの緑アンテナ光
+      ctx.save();
+      ctx.fillStyle = 'rgba(60,200,80,0.25)';
+      ctx.beginPath();
+      ctx.arc(cx, r.y - 4, 8, 0, 6.283);
+      ctx.fill();
+      ctx.restore();
     }
 
-    // 車輪（床ラインに接する位置）
+    // 車輪
     ctx.save();
     const wr = 6;
     const wy = r.y + r.h - 6;
@@ -1443,7 +1539,7 @@ const Game = {
     ctx.fill();
     ctx.restore();
 
-    // 目（左＝進行方向）
+    // 目
     ctx.save();
     ctx.fillStyle = '#1A1A1A';
     ctx.beginPath();
@@ -1459,19 +1555,17 @@ const Game = {
     ctx.fill();
     ctx.restore();
 
-    // 上面のスリット
-    ctx.save();
-    ctx.strokeStyle = '#111111';
-    ctx.lineWidth = 2.5;
-    for (let i = 0; i < 3; i++) {
-      ctx.beginPath();
-      ctx.moveTo(r.x + 26 + i * 6, r.y + 5);
-      ctx.lineTo(r.x + 26 + i * 6, r.y + 11);
-      ctx.stroke();
+    // 通常機（ウチサマ）マーク
+    if (!r.rampage) {
+      ctx.save();
+      ctx.fillStyle = '#3CB371';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('家', cx + 7, r.y + 15);
+      ctx.restore();
     }
-    ctx.restore();
 
-    // 暴走ゲージ（点滅中は残り点滅時間）
+    // 暴走ゲージ（点滅中）
     if (r.rampage && blinking) {
       const k = 1 - r.fuse / r.fuseMax;
       ctx.save();
@@ -1484,7 +1578,7 @@ const Game = {
       ctx.restore();
     }
 
-    // 点滅終了後＝即爆発状態
+    // 点滅終了後＝即爆発マーク
     if (armed) {
       ctx.save();
       ctx.strokeStyle = '#111111';
@@ -1495,9 +1589,8 @@ const Game = {
       ctx.fillRect(r.x + 5.5, r.y - 10.5, r.w - 11, 4);
       if (Math.floor(this.wp * 12) % 2 === 0) {
         ctx.fillStyle = '#FF2200';
-        ctx.font = 'bold 14px "Hiragino Maru Gothic ProN","Yu Gothic",sans-serif';
+        ctx.font = 'bold 15px sans-serif';
         ctx.textAlign = 'center';
-        ctx.textBaseline = 'alphabetic';
         ctx.fillText('!', cx, r.y - 16);
       }
       ctx.restore();
@@ -1531,12 +1624,12 @@ const Game = {
   },
 
   drawFx(ctx, f) {
-    const k = f.t / 0.35;
+    const k = f.t / 0.38;
     const sc = 0.7 + Math.min(1, k * 4) * 0.5 - k * 0.15;
     ctx.save();
     ctx.globalAlpha = Math.max(0, 1 - k * k);
-    ctx.translate(f.x, f.y - k * 12);
-    ctx.rotate(-0.12);
+    ctx.translate(f.x, f.y - k * 14);
+    ctx.rotate(-0.1);
     ctx.scale(sc, sc);
     ctx.font = 'bold 24px "Hiragino Maru Gothic ProN","Yu Gothic","Meiryo",sans-serif';
     ctx.textAlign = 'center';
@@ -1550,7 +1643,6 @@ const Game = {
     ctx.restore();
   },
 
-  // COMBO×N ポップ（ロボット上部）
   drawPop(ctx, p) {
     const k = Math.max(0, Math.min(1, p.t / 0.75));
     const grow = Math.min(1, p.t * 9);
@@ -1571,9 +1663,6 @@ const Game = {
     ctx.strokeText(txt, 0, 0);
     ctx.fillStyle = col;
     ctx.fillText(txt, 0, 0);
-    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-    ctx.lineWidth = 1.2;
-    ctx.strokeText(txt, 0, 0);
     ctx.restore();
   },
 
@@ -1591,7 +1680,6 @@ const Game = {
     ctx.restore();
   },
 
-  // 最大幅を超えたら縮小して必ずおさめる（はみ出し防止）
   fitText(ctx, txt, x, y, maxW, font, fill, stroke, lw, align) {
     ctx.save();
     ctx.font = font;
@@ -1616,16 +1704,16 @@ const Game = {
   },
 
   drawHUD(ctx) {
-    const W = this.W, H = this.H;
+    const W = this.W;
     const F1 = '"Hiragino Maru Gothic ProN","Yu Gothic","Meiryo",sans-serif';
-    const M = 14;          // 左右マージン
-    const BAR = 62;        // 上部バーの高さ
-    const ROW = 47;        // 2行目
+    const M = 14;
+    const BAR = 62;
+    const ROW = 47;
     const SAFE_Y = 116;
 
     ctx.save();
 
-    // ---- 上部バー（1行目＝生存 / 2行目＝SCORE・BEST）----
+    // 上部バー
     ctx.fillStyle = 'rgba(26,18,12,0.60)';
     ctx.fillRect(0, 0, W, BAR);
     ctx.fillStyle = 'rgba(255,206,120,0.55)';
@@ -1637,7 +1725,7 @@ const Game = {
     this.fitText(ctx, 'GOAL まで ' + Math.ceil(left) + 's', W - M, 15, W * 0.4,
       'bold 13px ' + F1, '#FFE9A8', '#1A1208', 3, 'right');
 
-    // 1行目：progressbar
+    // プログレスバー
     const bx = M, bw = Math.max(60, Math.min(210, W - M * 2));
     const by = 27, bh = 9;
     ctx.save();
@@ -1658,13 +1746,12 @@ const Game = {
     ctx.strokeRect(bx, by, bw, bh);
     ctx.restore();
 
-    // 2行目：SCORE（左）／BEST（右）
     this.fitText(ctx, 'SCORE ' + this.total, M, ROW, W * 0.45,
       'bold 15px ' + F1, '#FFFFFF', '#1A1208', 3);
     this.fitText(ctx, 'BEST ' + this.best, W - M, ROW, W * 0.35,
       'bold 14px ' + F1, '#FFD86B', '#1A1208', 3, 'right');
 
-    // ---- 3行目：制圧／COMBO／通過 ----
+    // 3行目：制圧／COMBO／ウチサマスルー
     const py = BAR + 8, ph = 24;
     const pw = 126;
     this.panel(ctx, M, py, pw, ph, 0.5);
@@ -1674,9 +1761,9 @@ const Game = {
     const pw2 = 106;
     this.panel(ctx, W - M - pw2, py, pw2, ph, 0.5);
     this.fitText(ctx, '通過 ' + this.pass + '機', W - M - 8, py + ph / 2, pw2 - 16,
-      'bold 12px ' + F1, '#FFFFFF', null, 0, 'right');
+      'bold 12px ' + F1, '#90EE90', null, 0, 'right');
 
-    // COMBO パネル（現在コンボと自己最高コンボを常時表示）
+    // COMBO
     const cw = 178;
     const cx0 = Math.round(W / 2 - cw / 2);
     const glow = Math.max(0, Math.min(1, this.comboGlow));
@@ -1720,7 +1807,25 @@ const Game = {
     this.fitText(ctx, '最高 ×' + this.bestCombo, cx0 + cw - 10, py + ph / 2, 74,
       'bold 11px ' + F1, '#FFD8A0', null, 0, 'right');
 
-    // ---- SAFE カウント（バーより下・中央）----
+    // 感電スタン警告表示
+    if (this.stun > 0 && !this.dead) {
+      ctx.save();
+      const stW = 210, stH = 32;
+      const stY = 140;
+      this.panel(ctx, W / 2 - stW / 2, stY, stW, stH, 0.85);
+      ctx.font = 'bold 16px ' + F1;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 4;
+      const blink = Math.floor(this.wp * 12) % 2 === 0;
+      ctx.strokeText('⚡ 感電！動けない！ ⚡', W / 2, stY + stH / 2);
+      ctx.fillStyle = blink ? '#FFEE44' : '#FF4422';
+      ctx.fillText('⚡ 感電！動けない！ ⚡', W / 2, stY + stH / 2);
+      ctx.restore();
+    }
+
+    // SAFEカウント
     if (this.elapsed < 3.0 && !this.dead) {
       const msg = 'SAFE ' + Math.ceil(3.0 - this.elapsed);
       ctx.save();
@@ -1734,41 +1839,44 @@ const Game = {
       ctx.restore();
     }
 
-    // ---- チュートリアル（画面中央・重ならない位置）----
+    // チュートリアル
     if (this.hintT > 0 && !this.dead) {
       const a = Math.min(1, this.hintT / 1.2);
       const msg = (this.api && this.api.isTouch)
-        ? 'タップで最右のロボットを踏みつぶす！'
-        : 'スペース / クリックで最右のロボットを踏みつぶす！';
-      const msg2 = '赤点滅の暴走機を点滅中に連続制圧でCOMBO！ボーナス 50＋COMBO×10';
-      const msg3 = '通常機の制圧・空振り・暴発でCOMBOは0に（放置機は左端で爆発して接触死）';
-      const cy = 160;
+        ? 'タップで踏みつぶす！（連打厳禁！）'
+        : 'スペース / クリックで踏みつぶす！（連打厳禁！）';
+      const msg2 = '【赤点滅】の暴走機だけを点滅中に潰せ！放置・点滅後は大爆発！';
+      const msg3 = '【白のウチサマ】は踏むな！感電スタン＆減点！（スルーで安全通過）';
+      const msg4 = '※空振りも大きなスキが生じます。よく見て1発ずつ狙おう！';
+      const cy = 165;
       ctx.save();
       ctx.globalAlpha = a;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
-      ctx.font = 'bold 17px ' + F1;
-      const w1 = ctx.measureText(msg).width;
-      ctx.font = 'bold 12px ' + F1;
-      const w2 = ctx.measureText(msg2).width;
-      const w3 = ctx.measureText(msg3).width;
-      const bwid = Math.max(w1, w2, w3) + 28;
-      this.panel(ctx, W / 2 - bwid / 2, cy - 26, bwid, 70, 0.58);
-      ctx.font = 'bold 17px ' + F1;
+      ctx.font = 'bold 15px ' + F1;
+      const bwid = 540;
+      this.panel(ctx, W / 2 - bwid / 2, cy - 38, bwid, 86, 0.75);
+
       ctx.strokeStyle = '#111111';
-      ctx.lineWidth = 5;
-      ctx.strokeText(msg, W / 2, cy - 10);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(msg, W / 2, cy - 10);
-      ctx.font = 'bold 12px ' + F1;
       ctx.lineWidth = 4;
-      ctx.strokeText(msg2, W / 2, cy + 10);
-      ctx.fillStyle = '#FFE066';
-      ctx.fillText(msg2, W / 2, cy + 10);
-      ctx.strokeText(msg3, W / 2, cy + 28);
-      ctx.fillStyle = '#FFD9D2';
-      ctx.fillText(msg3, W / 2, cy + 28);
+      ctx.strokeText(msg, W / 2, cy - 24);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(msg, W / 2, cy - 24);
+
+      ctx.font = 'bold 12px ' + F1;
+      ctx.lineWidth = 3;
+      ctx.strokeText(msg2, W / 2, cy - 4);
+      ctx.fillStyle = '#FFAA55';
+      ctx.fillText(msg2, W / 2, cy - 4);
+
+      ctx.strokeText(msg3, W / 2, cy + 14);
+      ctx.fillStyle = '#FFEE66';
+      ctx.fillText(msg3, W / 2, cy + 14);
+
+      ctx.strokeText(msg4, W / 2, cy + 30);
+      ctx.fillStyle = '#CCCCCC';
+      ctx.fillText(msg4, W / 2, cy + 30);
       ctx.restore();
     }
 
@@ -1777,7 +1885,7 @@ const Game = {
 
   debug() {
     const api = this.api;
-    let player = null;
+    let player = { x: 320, y: 270 };
     if (this.stomp) player = { x: this.stomp.x, y: this.stomp.y - 6 };
     let hp = 1;
     if (this.dead) hp = 0;
