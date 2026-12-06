@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ウチサマよけ爆弾</title>
+<link rel="icon" type="image/png" href="../favicon-96x96.png?v=6065284c" sizes="96x96" />
+<link rel="icon" type="image/svg+xml" href="../favicon.svg?v=6065284c" />
+<link rel="shortcut icon" href="../favicon.ico?v=6065284c" />
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png?v=6065284c" />
+<link rel="manifest" href="../site.webmanifest?v=6065284c" />
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
+  font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:none}
+#screen{display:block;background:#000;touch-action:none;image-rendering:auto}
+#hud{position:absolute;left:0;right:0;top:6px;text-align:center;font-size:14px;font-weight:700;
+  text-shadow:0 1px 3px #000;pointer-events:none}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:rgba(5,6,12,.72);backdrop-filter:blur(2px);touch-action:none}
+#overlay.hidden{display:none}
+.panel{width:min(92%,420px);max-height:92%;overflow:auto;background:#151a2b;border:1px solid #2c3554;
+  border-radius:16px;padding:20px 18px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.panel h1{font-size:24px;margin-bottom:8px;letter-spacing:.02em}
+.panel h2{font-size:20px;margin-bottom:8px}
+.panel p{font-size:14px;line-height:1.6;color:#c9d0ea}
+.panel .box{margin:12px 0;padding:10px 12px;background:#0e1220;border-radius:10px;text-align:left}
+.panel .box b{display:block;font-size:12px;color:#8fa0d8;margin-bottom:4px}
+.panel ul{padding-left:1.2em;font-size:13px;line-height:1.6;color:#c9d0ea}
+.panel .score{font-size:40px;font-weight:800;margin:6px 0}
+.panel .best{font-size:13px;color:#8fa0d8}
+.btn{display:inline-block;margin:10px 6px 0;padding:12px 22px;border-radius:999px;border:0;
+  background:#5b7cff;color:#fff;font-size:16px;font-weight:700;cursor:pointer;text-decoration:none}
+.btn.sub{background:#2c3554}
+.blink{animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.35}}
+#pad{display:none;height:190px;flex:none;position:relative;touch-action:none}
+#pad.show{display:block}
+.pbtn{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;
+  background:rgba(120,140,220,.18);border:2px solid rgba(160,180,255,.35);color:#dfe6ff;
+  font-weight:800;font-size:18px;touch-action:none}
+.pbtn.on{background:rgba(120,150,255,.55)}
+.pbtn.dir{border-radius:14px;width:58px;height:58px;font-size:20px}
+.pbtn.act{width:78px;height:78px;font-size:15px;text-align:center;line-height:1.1;padding:4px}
+#stage.vpadOn{align-items:flex-start}
+#vpad{position:absolute;inset:0;touch-action:none}
+#vpad .vbase{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.6);background:rgba(30,40,80,.25);box-shadow:0 0 0 1px rgba(0,0,0,.25);pointer-events:none}
+#vpad .vbase.idle{opacity:.45}
+#vpad .vknob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;
+  background:rgba(255,255,255,.7);box-shadow:0 2px 8px rgba(0,0,0,.4);pointer-events:none}
+#vpad .vbtn{position:absolute;width:82px;height:82px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:rgba(30,40,80,.32);border:2px solid rgba(255,255,255,.65);color:#fff;font-weight:800;font-size:15px;line-height:1.1;
+  text-align:center;padding:4px;text-shadow:0 1px 3px #000;box-shadow:0 0 0 1px rgba(0,0,0,.25);pointer-events:none}
+#vpad .vbtn.b1{right:18px;bottom:28px}
+#vpad .vbtn.b2{right:112px;bottom:78px;width:70px;height:70px;font-size:14px}
+#vpad .vbtn.on{background:rgba(255,255,255,.5);color:#123}
+.panel .guide{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:4px 0 6px}
+.panel .gi{display:flex;flex-direction:column;align-items:center;font-size:12px;color:#dfe6ff;max-width:170px}
+.panel .gi span{margin-top:2px;text-align:center;line-height:1.35}
+#topbar{flex:none;height:38px;display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:0 8px}
+#topbar a,#topbar button{background:rgba(20,24,40,.7);border:1px solid #2c3554;color:#cfd7f5;font-size:13px;
+  padding:6px 10px;border-radius:999px;text-decoration:none;cursor:pointer}
+</style>
+
+</head>
+<body>
+<div id="app">
+<div id="topbar">
+    <button id="muteBtn" type="button" aria-label="音のオン・オフ">🔊</button>
+    <button id="pauseBtn" type="button" aria-label="一時停止">⏸</button>
+    <a href="../index.html">一覧</a>
+  </div>
+  <div id="stage">
+    <canvas id="screen"></canvas>
+    <div id="hud"></div>
+    <div id="overlay"></div>
+  </div>
+  <div id="pad"></div>
+</div>
+<script type="application/json" id="meta">{"id": "20261206-170011-local-llm-blackwell", "title": "ウチサマよけ爆弾", "summary": "宇宙ステーションの居住デッキを暴走ロボット掃除機が次々と横切っていく。ワンボタンで踏み潰すか避けるかを瞬時に判断し、生き残る時間を競う約3分の反射神経ゲーム。", "rules": ["床を右から左へ自動で走るロボット掃除機を、タップ1発で踏み潰す。", "赤く光っているロボットは暴走爆発タイプ。点滅（約1.2〜2秒）中にタップすると制圧でき、点滅終了後に放置すると左端到达時に爆発する。", "暴走タイプは点滅中（2秒以内）にタップすると制圧して潰せる。点滅終了後にタップすると即爆発する。", "通常ロボットを放置しても無害で、左端を越えると消滅する。暴走ロボットを放置すると左端到达時に爆発し、画面が揺れて接触死判定が半径60pxに拡大する。", "暴走ロボットを潰すとスコア加算。通常ロボットは潰さなくても通過すれば無害（左端を越えれば消滅）。", "生存時間（秒）＋暴走機制圧ボーナスがスコア。接触或被弾で即ゲームオーバー。"], "controls": {"スマホ": "画面のどこでもタップ1回で、現在画面内を走行中のロボット中最右の1機を標的として踏み潰す。長押し・複数 simultaneous タップは効かない。", "PC": "スペースキーまたは左クリック1回で同様に最右のロボット1機を標的として踏み潰す。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "ワンボタン", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script >
+"use strict";
+// ============================================================
+// ミニゲーム共通ランタイム（入力・画面サイズ・音・タイトル/結果画面）
+// ゲーム側は `const Game = { init(api), update(dt), draw(ctx) }` を定義するだけ。
+// ============================================================
+const META = JSON.parse(document.getElementById("meta").textContent);
+const CFG = META.cfg;                       // { mode:'2d'|'3d', w, h, scheme, buttons:[{key,label}] }
+// 画面まわりの設定（無い＝以前に作ったゲームなので、以前と同じ動き）
+const UI = Object.assign({ pad: "classic", guide: false, bg: "dark" }, META.ui || {});
+const IS_TOUCH = (window.matchMedia && matchMedia("(pointer: coarse)").matches) || ("ontouchstart" in window);
+const __G = (window.__GAME__ = { state: "boot", frame: 0, score: 0, errors: [], startedAt: 0, endedAt: 0, plays: 0 });
+window.addEventListener("error", (e) => __G.errors.push(String(e.message || e)));
+window.addEventListener("unhandledrejection", (e) => __G.errors.push(String(e.reason)));
+
+const $ = (id) => document.getElementById(id);
+const stage = $("stage"), canvas = $("screen"), overlay = $("overlay"), hudEl = $("hud"), padEl = $("pad");
+
+// ---------------- ユーティリティ ----------------
+const U = {
+  rand: (a = 0, b = 1) => a + Math.random() * (b - a),
+  randInt: (a, b) => Math.floor(a + Math.random() * (b - a + 1)),
+  choice: (arr) => arr[Math.floor(Math.random() * arr.length)],
+  clamp: (v, a, b) => (v < a ? a : v > b ? b : v),
+  lerp: (a, b, t) => a + (b - a) * t,
+  dist: (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1),
+  angle: (x1, y1, x2, y2) => Math.atan2(y2 - y1, x2 - x1),
+  rectHit: (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y,
+  circleHit: (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < (a.r + b.r) ** 2,
+  hsl: (h, s = 80, l = 60, a = 1) => `hsla(${h},${s}%,${l}%,${a})`,
+};
+
+// ---------------- 入力 ----------------
+// 押しっぱなし: left/right/up/down/a/b   押した瞬間: leftPressed ... aPressed/bPressed
+// pointer: {x,y,nx,ny,down,pressed,released,dx,dy}  (x,y はゲーム座標, nx,ny は -1..1)
+// swipe: 'left'|'right'|'up'|'down'|null （このフレームでスワイプがあった時だけ）
+// tap: このフレームで短いタップ/クリックがあったら true（pointer.x,y がその位置）
+const DIRS = ["left", "right", "up", "down"];
+const KEYMAP = {
+  ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
+  ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
+  KeyZ: "a", Space: "a", Enter: "a", KeyJ: "a", KeyX: "b", ShiftLeft: "b", ShiftRight: "b", KeyK: "b",
+};
+const Input = {
+  left: false, right: false, up: false, down: false, a: false, b: false,
+  leftPressed: false, rightPressed: false, upPressed: false, downPressed: false, aPressed: false, bPressed: false,
+  pointer: { x: 0, y: 0, nx: 0, ny: 0, down: false, pressed: false, released: false, dx: 0, dy: 0 },
+  swipe: null, tap: false, stick: { x: 0, y: 0 },
+  _key: {}, _pad: {}, _stick: null, _one: false, _prev: {}, _pulse: {}, _ptrPressed: false, _ptrReleased: false,
+  _dx: 0, _dy: 0, _swipe: null, _tap: false, _ignoreUntilUp: false,
+  _begin() {
+    for (const k of [...DIRS, "a", "b"]) {
+      const held = !!(this._key[k] || this._pad[k] || (k === "a" && this._one));
+      const pulse = !!this._pulse[k];
+      this[k] = held || pulse;
+      this[k + "Pressed"] = (held && !this._prev[k]) || pulse;
+      this._prev[k] = held;
+    }
+    this._pulse = {};
+    // stick: 仮想パッドのスティックの傾き（-1..1）。使っていないときは方向の押しっぱなしから作る
+    if (this._stick) { this.stick.x = this._stick.x; this.stick.y = this._stick.y; }
+    else {
+      let sx = (this.right ? 1 : 0) - (this.left ? 1 : 0), sy = (this.down ? 1 : 0) - (this.up ? 1 : 0);
+      if (sx && sy) { sx *= Math.SQRT1_2; sy *= Math.SQRT1_2; }
+      this.stick.x = sx; this.stick.y = sy;
+    }
+    const p = this.pointer;
+    p.pressed = this._ptrPressed; p.released = this._ptrReleased; p.dx = this._dx; p.dy = this._dy;
+    this.swipe = this._swipe; this.tap = this._tap;
+    this._ptrPressed = this._ptrReleased = false; this._dx = this._dy = 0; this._swipe = null; this._tap = false;
+  },
+  _clear() {
+    this._key = {}; this._pad = {}; this._stick = null; this.stick.x = this.stick.y = 0; this._one = false; this._pulse = {};
+    this._ptrPressed = this._ptrReleased = false; this._dx = this._dy = 0; this._swipe = null; this._tap = false;
+    this.pointer.down = false;
+    for (const k of [...DIRS, "a", "b"]) this._prev[k] = false;
+    this._ignoreUntilUp = true;
+    if (typeof __vpad !== "undefined" && __vpad) __vpad.reset();
+  },
+};
+
+window.addEventListener("keydown", (e) => {
+  if (e.code === "KeyP" || e.code === "Escape") { togglePause(); e.preventDefault(); return; }
+  if (e.code === "KeyM") { Sound.toggle(); return; }
+  const k = KEYMAP[e.code];
+  if (!k) return;
+  e.preventDefault();
+  Sound.unlock();
+  if (__G.state === "title" || __G.state === "over" || __G.state === "clear") {
+    if (k === "a" && !e.repeat && (__G.state === "title" || performance.now() - __G.endedAt > 700)) startGame();
+    return;
+  }
+  if (__G.paused) { if (k === "a" && !e.repeat) togglePause(false); return; }
+  Input._key[k] = true;
+});
+window.addEventListener("keyup", (e) => { const k = KEYMAP[e.code]; if (k) Input._key[k] = false; });
+window.addEventListener("blur", () => { Input._key = {}; });
+
+// ステージ上のポインタ（タッチ・マウス共通）
+let __viewRect = { left: 0, top: 0, width: 1, height: 1 };
+let __ptrStart = null;
+function __toGame(ev) {
+  const r = __viewRect;
+  const u = (ev.clientX - r.left) / r.width, v = (ev.clientY - r.top) / r.height;
+  return { x: u * __G.W, y: v * __G.H, nx: u * 2 - 1, ny: -(v * 2 - 1) };
+}
+let __activePtr = null;
+stage.addEventListener("pointerdown", (ev) => {
+  Sound.unlock();
+  if (__G.state !== "playing" || __G.paused) return;
+  if (__activePtr !== null && __activePtr !== ev.pointerId) return;
+  __activePtr = ev.pointerId;
+  try { stage.setPointerCapture(ev.pointerId); } catch (_) {}
+  Input._ignoreUntilUp = false;
+  const g = __toGame(ev);
+  Object.assign(Input.pointer, g, { down: true });
+  Input._ptrPressed = true;
+  __ptrStart = { x: ev.clientX, y: ev.clientY, t: performance.now(), gx: g.x, gy: g.y };
+  if (CFG.scheme === "ワンボタン") Input._one = true;
+  ev.preventDefault();
+});
+stage.addEventListener("pointermove", (ev) => {
+  if (ev.pointerId !== __activePtr) {
+    if (ev.pointerType === "mouse" && __activePtr === null) Object.assign(Input.pointer, __toGame(ev));
+    return;
+  }
+  const g = __toGame(ev);
+  Input._dx += g.x - Input.pointer.x; Input._dy += g.y - Input.pointer.y;
+  Object.assign(Input.pointer, g);
+});
+function __ptrEnd(ev) {
+  if (ev.pointerId !== __activePtr) return;
+  __activePtr = null;
+  Input.pointer.down = false;
+  Input._ptrReleased = true;
+  Input._one = false;
+  if (__ptrStart) {
+    const dx = ev.clientX - __ptrStart.x, dy = ev.clientY - __ptrStart.y;
+    const d = Math.hypot(dx, dy), dt = performance.now() - __ptrStart.t;
+    if (d > 28 && dt < 600) {
+      const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+      Input._swipe = dir;
+      if (CFG.scheme === "タップ/スワイプ") Input._pulse[dir] = true;
+    } else if (d <= 28 && dt < 500) {
+      Input._tap = true;
+      Input.pointer.x = __ptrStart.gx; Input.pointer.y = __ptrStart.gy;
+    }
+  }
+  __ptrStart = null;
+}
+stage.addEventListener("pointerup", __ptrEnd);
+stage.addEventListener("pointercancel", __ptrEnd);
+stage.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+document.addEventListener("gesturestart", (e) => e.preventDefault());
+document.addEventListener("dblclick", (e) => e.preventDefault());
+
+// 仮想パッド（タッチ端末 かつ 操作=仮想パッド のときだけ表示）
+function __buildPad() {
+  if (!(IS_TOUCH && CFG.scheme === "仮想パッド")) return;
+  if (UI.pad === "floating") return __buildFloatPad();
+  padEl.classList.add("show");
+  const dirs = [["up", "▲", 66, 14], ["left", "◀", 8, 72], ["right", "▶", 124, 72], ["down", "▼", 66, 130]];
+  let html = "";
+  for (const [k, s, x, y] of dirs) html += `<div class="pbtn dir" data-btn="${k}" style="left:${x + 10}px;top:${y - 6}px">${s}</div>`;
+  const btns = (CFG.buttons && CFG.buttons.length ? CFG.buttons : [{ key: "A", label: "A" }]).slice(0, 2);
+  btns.forEach((b, i) => {
+    const right = i === 0 ? 18 : 108, top = i === 0 ? 60 : 92;
+    html += `<div class="pbtn act" data-btn="${b.key.toLowerCase()}" style="right:${right}px;top:${top - 20}px">${b.label || b.key}</div>`;
+  });
+  padEl.innerHTML = html;
+  const owner = {};
+  const refresh = () => {
+    const on = {};
+    for (const id in owner) if (owner[id]) on[owner[id]] = true;
+    Input._pad = on;
+    padEl.querySelectorAll(".pbtn").forEach((el) => el.classList.toggle("on", !!on[el.dataset.btn]));
+  };
+  const hit = (ev) => {
+    const el = document.elementFromPoint(ev.clientX, ev.clientY);
+    return el && el.dataset && el.dataset.btn ? el.dataset.btn : null;
+  };
+  padEl.addEventListener("pointerdown", (ev) => {
+    Sound.unlock(); ev.preventDefault();
+    try { padEl.setPointerCapture(ev.pointerId); } catch (_) {}
+    if (__G.state !== "playing") { if (__G.state !== "boot") startGame(); return; }
+    if (__G.paused) { togglePause(false); return; }
+    owner[ev.pointerId] = hit(ev); refresh();
+  });
+  padEl.addEventListener("pointermove", (ev) => { if (ev.pointerId in owner) { owner[ev.pointerId] = hit(ev); refresh(); } });
+  const up = (ev) => { delete owner[ev.pointerId]; refresh(); };
+  padEl.addEventListener("pointerup", up);
+  padEl.addEventListener("pointercancel", up);
+}
+
+// 新しい仮想パッド：画面に半透明で重ねる。左半分のどこに指を置いてもそこがスティックの中心になり、右側はボタン
+let __vpad = null;
+function __buildFloatPad() {
+  stage.classList.add("vpadOn");
+  const vp = document.createElement("div");
+  vp.id = "vpad";
+  const btns = (CFG.buttons && CFG.buttons.length ? CFG.buttons : [{ key: "A", label: "A" }]).slice(0, 2);
+  vp.innerHTML = `<div class="vzone"></div><div class="vbase idle"><div class="vknob"></div></div>` +
+    btns.map((b, i) => `<div class="vbtn ${i ? "b2" : "b1"}" data-btn="${esc(b.key.toLowerCase())}">${esc(b.label || b.key)}</div>`).join("");
+  stage.insertBefore(vp, overlay);
+  const base = vp.querySelector(".vbase"), knob = vp.querySelector(".vknob");
+  const R = 48, DEAD = 0.3;
+  const st = { id: null, bx: 0, by: 0 }, owner = {};
+  const home = () => {
+    const r = vp.getBoundingClientRect();
+    return { x: Math.min(110, r.width * 0.25), y: r.height - Math.min(120, r.height * 0.2) };
+  };
+  const place = (bx, by, kx, ky) => {
+    base.style.left = bx + "px"; base.style.top = by + "px";
+    knob.style.transform = `translate(${kx}px,${ky}px)`;
+  };
+  const rest = () => { const h = home(); place(h.x, h.y, 0, 0); base.classList.add("idle"); };
+  const refresh = () => {
+    const on = {};
+    const sx = Input._stick ? Input._stick.x : 0, sy = Input._stick ? Input._stick.y : 0;
+    if (sx < -DEAD) on.left = true;
+    if (sx > DEAD) on.right = true;
+    if (sy < -DEAD) on.up = true;
+    if (sy > DEAD) on.down = true;
+    for (const id in owner) if (owner[id]) on[owner[id]] = true;
+    Input._pad = on;
+    vp.querySelectorAll(".vbtn").forEach((el) => el.classList.toggle("on", !!on[el.dataset.btn]));
+  };
+  // 右側に触れたら、いちばん近いボタン（多少ずれても押せる）
+  const nearest = (cx, cy) => {
+    let best = null, bd = 1e9;
+    vp.querySelectorAll(".vbtn").forEach((el) => {
+      const r = el.getBoundingClientRect(), d = Math.hypot(cx - (r.left + r.width / 2), cy - (r.top + r.height / 2));
+      if (d < bd) { bd = d; best = el.dataset.btn; }
+    });
+    return best;
+  };
+  const local = (ev) => { const r = vp.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top, w: r.width }; };
+  const moveStick = (x, y) => {
+    let dx = x - st.bx, dy = y - st.by;
+    const len = Math.hypot(dx, dy);
+    if (len > R) { st.bx += dx / len * (len - R); st.by += dy / len * (len - R); dx = x - st.bx; dy = y - st.by; }  // 中心が指についてくる
+    Input._stick = { x: U.clamp(dx / R, -1, 1), y: U.clamp(dy / R, -1, 1) };
+    place(st.bx, st.by, dx, dy);
+  };
+  vp.addEventListener("pointerdown", (ev) => {
+    Sound.unlock(); ev.preventDefault();
+    ev.stopPropagation();   // 下のゲーム画面に指を取られないように
+    if (__G.state !== "playing" || __G.paused) return;
+    try { vp.setPointerCapture(ev.pointerId); } catch (_) {}
+    const p = local(ev);
+    if (p.x < p.w * 0.5 && st.id === null) {
+      st.id = ev.pointerId; st.bx = p.x; st.by = p.y;
+      base.classList.remove("idle");
+      Input._stick = { x: 0, y: 0 };
+      place(p.x, p.y, 0, 0);
+    } else if (p.x >= p.w * 0.5) {
+      owner[ev.pointerId] = nearest(ev.clientX, ev.clientY);
+      if (owner[ev.pointerId]) Input._pulse[owner[ev.pointerId]] = true;   // ごく短いタップでも押したことにする
+    }
+    refresh();
+  });
+  vp.addEventListener("pointermove", (ev) => {
+    if (ev.pointerId === st.id) { const p = local(ev); moveStick(p.x, p.y); refresh(); }
+    else if (ev.pointerId in owner) { owner[ev.pointerId] = nearest(ev.clientX, ev.clientY); refresh(); }
+  });
+  const up = (ev) => {
+    if (ev.pointerId === st.id) { st.id = null; Input._stick = null; rest(); }
+    delete owner[ev.pointerId];
+    refresh();
+  };
+  vp.addEventListener("pointerup", up);
+  vp.addEventListener("pointercancel", up);
+  window.addEventListener("resize", () => setTimeout(() => { if (st.id === null) rest(); }, 60));
+  __vpad = { vp, home, reset: () => { st.id = null; for (const k in owner) delete owner[k]; rest(); refresh(); } };
+  rest();
+}
+// 自動テスト用：仮想パッドの各方向・ボタンを押すときの、指を置く位置（x, y）とずらす先（mx, my）
+__G.padPoints = function () {
+  const pt = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  if (__vpad) {
+    const r = __vpad.vp.getBoundingClientRect(), h = __vpad.home(), x = r.left + h.x, y = r.top + h.y, d = 40;
+    const out = [["left", -d, 0], ["right", d, 0], ["up", 0, -d], ["down", 0, d]].map(([k, dx, dy]) => ({ k, x, y, mx: x + dx, my: y + dy }));
+    __vpad.vp.querySelectorAll(".vbtn").forEach((el) => { const p = pt(el); out.push({ k: el.dataset.btn, x: p.x, y: p.y, mx: p.x, my: p.y }); });
+    return out;
+  }
+  return [...document.querySelectorAll("#pad .pbtn")].map((el) => { const p = pt(el); return { k: el.dataset.btn, x: p.x, y: p.y, mx: p.x, my: p.y }; });
+};
+
+// ---------------- 音（Web Audio で合成。外部ファイル不要） ----------------
+const Sound = {
+  ctx: null, muted: false,
+  unlock() {
+    if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return; }
+    try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { this.ctx = null; }
+  },
+  toggle() {
+    this.muted = !this.muted;
+    $("muteBtn").textContent = this.muted ? "🔇" : "🔊";
+    try { localStorage.setItem("mgf:mute", this.muted ? "1" : "0"); } catch (_) {}
+  },
+  // tone(周波数Hz, 長さ秒, 波形, 音量0-1, 終わりの周波数)
+  tone(freq = 440, dur = 0.1, type = "square", vol = 0.15, slideTo = null) {
+    if (!this.ctx || this.muted) return;
+    try {
+      const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+    } catch (_) {}
+  },
+  noise(dur = 0.2, vol = 0.2) {
+    if (!this.ctx || this.muted) return;
+    try {
+      const n = Math.floor(this.ctx.sampleRate * dur), buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
+      const d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); g.gain.value = vol;
+      s.buffer = buf; s.connect(g).connect(this.ctx.destination); s.start();
+    } catch (_) {}
+  },
+  // 用意済みの効果音: shot hit explode jump coin powerup hurt select clear over
+  play(name) {
+    const P = {
+      shot: () => this.tone(880, 0.07, "square", 0.08, 440),
+      hit: () => this.tone(220, 0.08, "square", 0.12, 110),
+      explode: () => this.noise(0.35, 0.25),
+      jump: () => this.tone(300, 0.15, "triangle", 0.18, 700),
+      coin: () => { this.tone(988, 0.06, "square", 0.1); setTimeout(() => this.tone(1319, 0.12, "square", 0.1), 60); },
+      powerup: () => this.tone(400, 0.3, "triangle", 0.18, 1200),
+      hurt: () => this.tone(200, 0.25, "sawtooth", 0.15, 60),
+      select: () => this.tone(660, 0.05, "square", 0.08),
+      clear: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.tone(f, 0.18, "triangle", 0.18), i * 110)),
+      over: () => [392, 330, 262].forEach((f, i) => setTimeout(() => this.tone(f, 0.25, "triangle", 0.18), i * 180)),
+    };
+    (P[name] || P.select)();
+  },
+};
+try { if (localStorage.getItem("mgf:mute") === "1") Sound.toggle(); } catch (_) {}
+
+// ---------------- 画面サイズ ----------------
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+let ctx2d = null, R3 = null;
+function __layout() {
+  const sw = stage.clientWidth, sh = stage.clientHeight;
+  if (CFG.mode === "3d") {
+    const ar = CFG.w / CFG.h;
+    let w = sw, h = sw / ar;
+    if (h > sh) { h = sh; w = sh * ar; }
+    canvas.style.width = w + "px"; canvas.style.height = h + "px";
+    __G.W = CFG.w; __G.H = CFG.h;
+    if (R3) { R3.renderer.setSize(w, h, false); if (api.camera && api.camera.isPerspectiveCamera) { api.camera.aspect = ar; api.camera.updateProjectionMatrix(); } }
+  } else {
+    const s = Math.min(sw / CFG.w, sh / CFG.h);
+    canvas.style.width = CFG.w * s + "px"; canvas.style.height = CFG.h * s + "px";
+    canvas.width = Math.round(CFG.w * s * DPR); canvas.height = Math.round(CFG.h * s * DPR);
+    __G.W = CFG.w; __G.H = CFG.h;
+    if (ctx2d) { ctx2d.setTransform(canvas.width / CFG.w, 0, 0, canvas.height / CFG.h, 0, 0); ctx2d.imageSmoothingEnabled = true; }
+  }
+  __viewRect = canvas.getBoundingClientRect();
+}
+window.addEventListener("resize", () => setTimeout(__layout, 50));
+window.addEventListener("orientationchange", () => setTimeout(__layout, 200));
+
+// ---------------- ゲームに渡す api ----------------
+const api = {
+  W: CFG.w, H: CFG.h, input: Input, sound: Sound, util: U, isTouch: IS_TOUCH,
+  ctx: null,                               // 2D: CanvasRenderingContext2D
+  THREE: null, scene: null, camera: null, renderer: null,   // 3D のみ
+  time: 0,                                 // プレイ開始からの秒数
+  get score() { return __G.score; },
+  setScore(n) { __G.score = Math.floor(n) || 0; },
+  addScore(n) { __G.score = Math.floor(__G.score + n) || 0; },
+  gameOver() { __endGame("over"); },
+  clear() { __endGame("clear"); },
+  hud(text) { hudEl.textContent = text == null ? "" : String(text); },
+};
+
+// ---------------- 画面（タイトル / 結果 / 一時停止） ----------------
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function __best() { try { return +localStorage.getItem("mgf:best:" + META.id) || 0; } catch (_) { return 0; } }
+function __saveBest(s) { try { if (s > __best()) localStorage.setItem("mgf:best:" + META.id, s); } catch (_) {} }
+const START_HINT = IS_TOUCH ? "画面をタップしてスタート" : "クリック / スペースキーでスタート";
+
+// タイトル画面の、図つきの操作案内（操作タイプごと）
+const __FINGER = `<circle cx="0" cy="0" r="9" fill="#ffd27a" stroke="#7a5200" stroke-width="2"/>`;
+function __guideHtml() {
+  const sc = CFG.scheme, svg = (body) => `<svg viewBox="0 0 120 70" width="120" height="70" aria-hidden="true">${body}</svg>`;
+  const scr = `<rect x="3" y="3" width="114" height="64" rx="8" fill="#1d2440" stroke="#4a5785" stroke-width="2"/>`;
+  let items = [];
+  if (!IS_TOUCH) {
+    const key = (x, y, t, w = 22) => `<rect x="${x}" y="${y}" width="${w}" height="20" rx="4" fill="#26304f" stroke="#8fa0d8"/><text x="${x + w / 2}" y="${y + 14}" font-size="11" fill="#eef" text-anchor="middle">${t}</text>`;
+    if (sc === "ワンボタン") items = [[svg(key(30, 25, "スペース", 60)), "スペース / クリック"]];
+    else if (sc === "ドラッグ") items = [[svg(scr + `<path d="M30 50 C50 20 70 50 90 22" stroke="#9fd" stroke-width="3" fill="none" stroke-dasharray="5 4"/>` + `<g transform="translate(90 22)">${__FINGER}</g>`), "押したまま動かす（ドラッグ）"], [svg(key(49, 8, "▲") + key(25, 32, "◀") + key(49, 32, "▼") + key(73, 32, "▶")), "矢印キーでも動く"]];
+    else if (sc === "タップ/スワイプ") items = [[svg(key(49, 8, "▲") + key(25, 32, "◀") + key(49, 32, "▼") + key(73, 32, "▶")), "矢印キー＝払う方向"], [svg(scr + `<g transform="translate(60 35)">${__FINGER}</g>`), "クリック＝タップ"]];
+    else items = [[svg(key(26, 8, "▲") + key(2, 32, "◀") + key(26, 32, "▼") + key(50, 32, "▶") + key(86, 14, "Z") + key(86, 40, "X")), "矢印キーで移動・Z / X でボタン"]];
+  } else if (sc === "ワンボタン") {
+    items = [[svg(scr + `<circle cx="60" cy="35" r="16" fill="none" stroke="#9fd" stroke-width="2"><animate attributeName="r" values="10;22;10" dur="1.2s" repeatCount="indefinite"/></circle><g transform="translate(60 35)">${__FINGER}</g>`), "画面のどこでも タップ／長押し"]];
+  } else if (sc === "ドラッグ") {
+    items = [[svg(scr + `<path d="M25 52 C45 18 75 54 95 22" stroke="#9fd" stroke-width="3" fill="none" stroke-dasharray="5 4"/><g>${__FINGER}<animateMotion dur="2s" repeatCount="indefinite" path="M25 52 C45 18 75 54 95 22"/></g>`), "指を置いたまま 動かす（ドラッグ）"]];
+  } else if (sc === "タップ/スワイプ") {
+    items = [[svg(scr + `<circle cx="60" cy="35" r="14" fill="none" stroke="#9fd" stroke-width="2"/><g transform="translate(60 35)">${__FINGER}</g>`), "タップ＝軽く触る"],
+             [svg(scr + `<path d="M28 35 H88" stroke="#9fd" stroke-width="4"/><path d="M86 28 L99 35 L86 42 z" fill="#9fd"/><g>${__FINGER}<animateMotion dur="1.1s" repeatCount="indefinite" keyTimes="0;0.4;1" keyPoints="0;1;1" path="M24 35 H68"/></g>`), "スワイプ＝さっと払う（1回で1回動く）"]];
+  } else {
+    const fl = UI.pad === "floating";
+    items = [[svg(scr + (fl ? `<line x1="60" y1="4" x2="60" y2="66" stroke="#4a5785" stroke-dasharray="3 3"/><circle cx="32" cy="38" r="16" fill="none" stroke="#9fd" stroke-width="2"/><g transform="translate(40 34)">${__FINGER}</g><circle cx="94" cy="46" r="11" fill="#2b3a70" stroke="#cfe" stroke-width="2"/><text x="94" y="50" font-size="10" fill="#fff" text-anchor="middle">A</text>`
+      : `<text x="30" y="44" font-size="22" fill="#9fd" text-anchor="middle">✚</text><circle cx="90" cy="38" r="11" fill="#2b3a70" stroke="#cfe" stroke-width="2"/><text x="90" y="42" font-size="10" fill="#fff" text-anchor="middle">A</text>`)),
+      fl ? "左半分を指でなぞって移動・右下のボタン" : "下の十字キーで移動・右のボタン"]];
+  }
+  return `<div class="guide">${items.map(([g, t]) => `<div class="gi">${g}<span>${esc(t)}</span></div>`).join("")}</div>`;
+}
+function __showTitle() {
+  const ctl = (META.controls || {})[IS_TOUCH ? "スマホ" : "PC"] || "";
+  const rules = (META.rules || []).map((r) => `<li>${esc(r)}</li>`).join("");
+  overlay.innerHTML = `<div class="panel">
+    <h1>${esc(META.title)}</h1><p>${esc(META.summary)}</p>
+    <div class="box"><b>ルール</b><ul>${rules}</ul></div>
+    <div class="box"><b>操作（${IS_TOUCH ? "スマホ" : "PC"}）</b>${UI.guide ? __guideHtml() : ""}<p>${esc(ctl)}</p></div>
+    ${__best() ? `<p class="best">ベスト: ${__best()}</p>` : ""}
+    <p class="blink" style="margin-top:10px;font-weight:700">${START_HINT}</p></div>`;
+  overlay.classList.remove("hidden");
+  __G.state = "title";
+}
+function __showResult(kind) {
+  const best = __best();
+  overlay.innerHTML = `<div class="panel">
+    <h2>${kind === "clear" ? "クリア！" : "ゲームオーバー"}</h2>
+    <div class="score">${__G.score}</div>
+    <p class="best">ベスト: ${best}</p>
+    <div><button class="btn" id="retryBtn" type="button">もう一度</button>
+    <a class="btn sub" href="../index.html">一覧へ</a></div></div>`;
+  overlay.classList.remove("hidden");
+  $("retryBtn").addEventListener("click", (e) => { e.stopPropagation(); startGame(); });
+}
+overlay.addEventListener("pointerup", (ev) => {
+  if (ev.target.closest && ev.target.closest("a,button")) return;
+  Sound.unlock();
+  if (__G.state === "title") startGame();
+  else if (__G.paused) togglePause(false);
+});
+
+function togglePause(force) {
+  if (__G.state !== "playing") return;
+  const p = typeof force === "boolean" ? force : !__G.paused;
+  __G.paused = p;
+  if (p) {
+    overlay.innerHTML = `<div class="panel"><h2>一時停止中</h2><p class="blink">${IS_TOUCH ? "タップで再開" : "クリック / スペースで再開"}</p></div>`;
+    overlay.classList.remove("hidden");
+    Input._clear();
+  } else {
+    overlay.classList.add("hidden");
+    __last = performance.now();
+  }
+}
+$("pauseBtn").addEventListener("click", (e) => { e.stopPropagation(); togglePause(); });
+$("muteBtn").addEventListener("click", (e) => { e.stopPropagation(); Sound.unlock(); Sound.toggle(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) togglePause(true); });
+
+// ---------------- 進行 ----------------
+let GAME = null, __last = 0;
+function __fail(where, e) {
+  console.error(e);
+  __G.errors.push(`${where}: ${e && e.message ? e.message : e}`);
+  __G.state = "error";
+  overlay.innerHTML = `<div class="panel"><h2>エラーが発生しました</h2><p>${esc(e && e.message ? e.message : e)}</p></div>`;
+  overlay.classList.remove("hidden");
+}
+function __init3D() {
+  if (R3) return;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(DPR);
+  R3 = { renderer };
+  api.THREE = THREE; api.renderer = renderer;
+}
+function startGame() {
+  if (!GAME) return;
+  Input._clear();
+  __G.score = 0; __G.frame = 0; __G.paused = false; __G.plays++;
+  api.time = 0; api.hud("");
+  if (CFG.mode === "3d") {
+    api.scene = new THREE.Scene();
+    api.camera = new THREE.PerspectiveCamera(60, CFG.w / CFG.h, 0.1, 1000);
+    // 3D の位置を、画面上の位置（論理解像度の座標。右と下が＋）にする（v26。debug() で自機の位置を返すのに使う）
+    api.toScreen = function (p) {
+      const v = new THREE.Vector3();
+      if (p && p.isObject3D) p.getWorldPosition(v); else v.set((p && p.x) || 0, (p && p.y) || 0, (p && p.z) || 0);
+      v.project(api.camera);
+      return { x: (v.x + 1) / 2 * CFG.w, y: (1 - v.y) / 2 * CFG.h };
+    };
+    api.camera.position.set(0, 5, 10); api.camera.lookAt(0, 0, 0);
+  }
+  try { GAME.init(api); } catch (e) { return __fail("init", e); }
+  __layout();
+  overlay.classList.add("hidden");
+  __G.state = "playing"; __G.startedAt = performance.now();
+  __last = performance.now();
+}
+function __endGame(kind) {
+  if (__G.state !== "playing") return;
+  __G.state = kind; __G.endedAt = performance.now();
+  __saveBest(__G.score);
+  Sound.play(kind === "clear" ? "clear" : "over");
+  setTimeout(() => __showResult(kind), 500);
+}
+function __frame(now) {
+  requestAnimationFrame(__frame);
+  if (__G.state !== "playing" || __G.paused) {
+    if (CFG.mode === "3d" && R3 && api.scene && api.camera && !__G.noDraw) R3.renderer.render(api.scene, api.camera);
+    return;
+  }
+  const dt = Math.min(0.05, Math.max(0, (now - __last) / 1000));
+  __last = now;
+  api.time += dt;
+  try {
+    Input._begin();
+    GAME.update(dt);
+    if (__G.state === "error") return;
+    if (__G.noDraw) { /* 自動テストで長い時間を早送りするときは描画を省く */ }
+    else if (CFG.mode === "3d") R3.renderer.render(api.scene, api.camera);
+    else if (GAME.draw) { ctx2d.save(); GAME.draw(ctx2d); ctx2d.restore(); }
+    __G.frame++;
+    if (!Number.isFinite(__G.score)) throw new Error("score が数値ではありません");
+  } catch (e) { __fail("update/draw", e); }
+}
+// 自動テスト用：ゲーム内の経過時間（api.time）を進める。時間で出てくるボスや終盤の展開を、すぐ確かめるため。
+// adjust（{"t": 30, "state.timeLeft": -30} など）で、ゲームが自分で数えている時計も一緒に進められる
+__G.warp = function (sec, adjust) {
+  if (__G.state !== "playing") return null;
+  api.time += Math.max(0, +sec || 0);
+  for (const path in adjust || {}) {
+    const [a, b] = path.split(".");
+    const o = b ? GAME[a] : GAME, key = b || a;
+    if (o && typeof o[key] === "number") o[key] += +adjust[path] || 0;
+  }
+  return api.time;
+};
+// 自動テスト用：Game の数値の項目（1 段下のふつうのオブジェクトの中も）を集める。自分で数えている時計を見つけるため
+__G.clockFields = function () {
+  const out = { __time: api.time };
+  if (!GAME) return out;
+  for (const k of Object.keys(GAME).slice(0, 200)) {
+    const v = GAME[k];
+    if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
+    else if (v && typeof v === "object" && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype && v !== api) {
+      for (const k2 of Object.keys(v).slice(0, 40)) {
+        const v2 = v[k2];
+        if (typeof v2 === "number" && Number.isFinite(v2)) out[k + "." + k2] = v2;
+      }
+    }
+  }
+  return out;
+};
+// 自動テスト用：ゲームが自分の様子を返す debug()（v26。書かれていなければ null）。自機の位置・敵の数などを確かめるのに使う
+__G.debug = function () {
+  if (!GAME || typeof GAME.debug !== "function") return null;
+  try {
+    const d = GAME.debug();
+    return d && typeof d === "object" ? JSON.parse(JSON.stringify(d)) : { error: "debug() がオブジェクトを返さない" };
+  } catch (e) { return { error: String(e && e.message ? e.message : e) }; }
+};
+// 自動テスト用：ゲームの状態（Game の変数）を短い文字列に要約する。操作したときとしないときの違いを比べるのに使う
+__G.peek = function () {
+  const seen = new WeakSet(); let n = 0;
+  const walk = (v, d) => {
+    if (++n > 5000 || v === null || v === undefined) return null;
+    const t = typeof v;
+    if (t === "number") return Number.isFinite(v) ? Math.round(v * 1000) / 1000 : String(v);
+    if (t === "string") return v.length > 60 ? v.slice(0, 60) : v;
+    if (t === "boolean") return v;
+    if (t !== "object" || d > 4 || seen.has(v)) return null;
+    seen.add(v);
+    if (v === api || v === Input || v === Sound || v === U || (typeof Node !== "undefined" && v instanceof Node) || ArrayBuffer.isView(v)) return null;
+    if (v.isObject3D) return [walk(v.position, d + 1), walk(v.rotation && { x: v.rotation.x, y: v.rotation.y, z: v.rotation.z }, d + 1), v.visible, v.children ? v.children.length : 0];
+    if (v.isVector2 || v.isVector3) return [v.x, v.y, v.z].map((x) => walk(x, d + 1));
+    if (Array.isArray(v)) return [v.length].concat(v.slice(0, 40).map((x) => walk(x, d + 1)));
+    if (v instanceof Map || v instanceof Set) return [v.size];
+    const o = {};
+    for (const k of Object.keys(v).slice(0, 60)) o[k] = walk(v[k], d + 1);
+    return o;
+  };
+  let s;
+  try { s = JSON.stringify(walk(GAME, 0)); } catch (_) { s = ""; }
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(16) + ":" + s.length;
+};
+function __boot(game) {
+  GAME = game;
+  if (!GAME || typeof GAME.init !== "function" || typeof GAME.update !== "function") {
+    return __fail("boot", new Error("Game オブジェクト（init / update）が定義されていません"));
+  }
+  try {
+    if (CFG.mode === "3d") { __init3D(); }
+    else { ctx2d = canvas.getContext("2d"); api.ctx = ctx2d; }
+  } catch (e) { return __fail("boot", e); }
+  __buildPad();
+  __layout();
+  if (UI.bg === "light") canvas.style.background = "#dfe8f3";
+  if (CFG.mode !== "3d") { ctx2d.fillStyle = UI.bg === "light" ? "#dfe8f3" : "#000"; ctx2d.fillRect(0, 0, CFG.w, CFG.h); }
+  __showTitle();
+  requestAnimationFrame(__frame);
+}
+
+// ===== ここからゲーム固有のコード =====
+const Game = {
+  init(api) {
+    this.api = api;
+    this.W = api.W || 640;
+    this.H = api.H || 360;
+    this.FLOOR = 280;
+    this.GOAL = 180;
+
+    this.robots = [];
+    this.parts = [];
+    this.fx = [];
+    this.rings = [];
+    this.pops = [];
+
+    this.spawnT = 0;
+    this.pass = 0;
+    this.kills = 0;
+    this.bonus = 0;
+
+    // ---- コンボ関連 ----
+    this.combo = 0;        // 現在の連撃数（暴走機の点滅中制圧で +1）
+    this.bestCombo = 0;    // 自己最高コンボ
+    this.comboGlow = 0;    // HUD/ポップの_flash用タイマー
+
+    this.shake = 0;
+    this.stomp = null;
+    this.cool = 0;
+    this.dead = false;
+    this.overCalled = false;
+    this.endT = 0;
+    this.elapsed = 0;
+    this.bgOff = 0;
+    this.wp = 0;
+    this.redFlash = 0;
+    this.beepT = 0;
+    this.hintT = 6;
+    this.ended = null;
+
+    this.best = 0;
+    try {
+      const v = parseInt(localStorage.getItem('uchisama_bomb_best') || '0', 10);
+      this.best = isNaN(v) ? 0 : v;
+    } catch (e) { this.best = 0; }
+
+    this.bestCombo = 0;
+    try {
+      const c = parseInt(localStorage.getItem('uchisama_bomb_combo_best') || '0', 10);
+      this.bestCombo = isNaN(c) ? 0 : c;
+    } catch (e) { this.bestCombo = 0; }
+
+    // 背景タイル（間隔×個数＝タイル幅でシームレスに）
+    this.framePitch = 190;
+    this.frameTile = this.framePitch * 4;
+    this.lampPitch = 150;
+    this.lampTile = this.lampPitch * 5;
+
+    this.frames = [];
+    for (let i = 0; i < 4; i++) {
+      this.frames.push({
+        x: 30 + i * this.framePitch,
+        y: 54 + (i % 2) * 26,
+        w: 58 + (i % 3) * 12,
+        h: 44 + (i % 2) * 12,
+        kind: i % 2
+      });
+    }
+    this.lamps = [];
+    for (let i = 0; i < 5; i++) {
+      this.lamps.push({ x: 60 + i * this.lampPitch, len: 16 + (i % 3) * 8 });
+    }
+
+    this.total = 0;
+    this.setTotal();
+    api.setScore(this.total);
+  },
+
+  /* ---------------- helpers ---------------- */
+  params() {
+    const t = this.elapsed;
+    const U = this.api.util;
+    if (t < 30) return { iv: 1.5, spd: 120, rr: 0.2, fuse: 2.0 };
+    if (t < 60) return { iv: 1.2, spd: 150, rr: 0.3, fuse: 1.8 };
+    if (t < 120) return { iv: 0.8, spd: 200, rr: 0.4, fuse: 1.5 };
+    const k = U.clamp((t - 120) / 60, 0, 1);
+    return { iv: 0.5, spd: U.lerp(280, 320, k), rr: 0.5, fuse: 1.2 };
+  },
+
+  setTotal() {
+    this.total = Math.floor(this.elapsed) + this.bonus;
+    if (this.api) this.api.setScore(this.total);
+  },
+
+  burst(x, y, n, cols, spd, life) {
+    const U = this.api.util;
+    for (let i = 0; i < n; i++) {
+      const a = U.rand(0, 6.283), s = spd * U.rand(0.25, 1);
+      this.parts.push({
+        x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40,
+        r: U.rand(1.6, 4.2), life: life * U.rand(0.5, 1), max: life,
+        c: U.choice(cols), g: 420
+      });
+    }
+    if (this.parts.length > 80) this.parts.splice(0, this.parts.length - 80);
+  },
+
+  ring(x, y, maxR, c, life) {
+    this.rings.push({ x: x, y: y, r: 6, maxR: maxR, life: life, max: life, c: c });
+    if (this.rings.length > 14) this.rings.shift();
+  },
+
+  onomato(x, y, txt, col) {
+    const xx = Math.max(56, Math.min(x, this.W - 56));
+    const yy = Math.max(70, Math.min(y, this.FLOOR - 16));
+    this.fx.push({ x: xx, y: yy, t: 0, txt: txt, c: col || '#FFFFFF' });
+    if (this.fx.length > 6) this.fx.shift();
+  },
+
+  // COMBO×N のポップ（ロボット上部に出す）
+  comboPop(x, y, n) {
+    const xx = Math.max(64, Math.min(x, this.W - 64));
+    const yy = Math.max(104, Math.min(y, this.FLOOR - 40));
+    this.pops.push({ x: xx, y: yy, t: 0, n: n });
+    if (this.pops.length > 5) this.pops.shift();
+  },
+
+  // コンボ加算（暴走機の点滅中制圧のみ）
+  addCombo() {
+    this.combo++;
+    if (this.combo > this.bestCombo) this.bestCombo = this.combo;
+    this.comboGlow = 1;
+    return this.combo;
+  },
+
+  // コンボリセット（通常機の制圧・空振り・暴走機の爆発）
+  breakCombo() {
+    if (this.combo >= 2) {
+      this.onomato(this.W / 2, 176, 'COMBO BREAK', '#D7CDBC');
+    }
+    this.combo = 0;
+    this.comboGlow = 0;
+  },
+
+  saveBest() {
+    if (this.total > this.best) {
+      this.best = this.total;
+      try { localStorage.setItem('uchisama_bomb_best', String(this.best)); } catch (e) { }
+    }
+    if (this.bestCombo > 0) {
+      try { localStorage.setItem('uchisama_bomb_combo_best', String(this.bestCombo)); } catch (e) { }
+    }
+  },
+
+  die() {
+    if (this.dead) return;
+    this.dead = true;
+    this.ended = 'dead';
+    this.endT = 0.55;
+    this.shake = 18;
+    this.redFlash = 1;
+    this.api.sound.play('over');
+    this.saveBest();
+  },
+
+  doClear() {
+    if (this.dead || this.overCalled) return;
+    this.dead = true;
+    this.ended = 'clear';
+    this.endT = 0.4;
+    this.api.sound.play('clear');
+    this.saveBest();
+  },
+
+  // 爆発：左端の接触帯（半径60pxに拡大した死判定）に掛かったら即死
+  explode(r, atX, atY) {
+    const U = this.api.util;
+    const cx = (typeof atX === 'number') ? atX : r.x + r.w / 2;
+    const cy = (typeof atY === 'number') ? atY : r.y + r.h / 2;
+    this.shake = Math.min(20, this.shake + 13);
+    this.redFlash = Math.max(this.redFlash, 0.5);
+    this.api.sound.play('explode');
+    this.api.sound.tone(70, 0.35, 'sine', 0.4, 34);
+    this.burst(cx, cy, 26, ['#FF6600', '#FFAA00', '#FF2200', '#FFFFFF', '#663300'], 230, 0.6);
+    this.ring(cx, cy, 60, '#FF6600', 0.4);
+    this.onomato(cx, cy - 34, 'ドカッ！', '#FFD08A');
+
+    // 暴走機の爆発ではコンボがリセットされる
+    this.breakCombo();
+
+    for (let i = 0; i < this.robots.length; i++) {
+      const o = this.robots[i];
+      if (o === r || o.phase !== 'run') continue;
+      const d = U.dist(cx, cy, o.x + o.w / 2, o.y + o.h / 2);
+      if (d < 82) {
+        if (o.rampage && o.fuse > 0) {
+          o.fuse = 0;
+          this.burst(o.x + o.w / 2, o.y + o.h / 2, 10, ['#FF3322', '#FFAA00', '#FFFFFF'], 150, 0.45);
+        } else {
+          o.phase = 'crush'; o.t = 0;
+          this.burst(o.x + o.w / 2, o.y + o.h / 2, 8, ['#FFFFFF', '#CCCCCC', '#8899AA'], 130, 0.4);
+        }
+      }
+    }
+
+    if (U.circleHit({ x: cx, y: cy, r: 60 }, { x: 10, y: 266, r: 24 })) this.die();
+  },
+
+  crush(r, byBlast) {
+    r.phase = 'crush';
+    r.t = 0;
+    this.kills++;
+    const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    this.stomp = { x: cx, y: this.FLOOR, t: 0.3 };
+    this.shake = Math.min(10, this.shake + 4);
+    this.api.sound.play('hit');
+    this.api.sound.tone(140, 0.12, 'square', 0.28, 60);
+    this.burst(cx, cy, 16, ['#FFFFFF', '#DDDDDD', '#99AABB', '#0066FF'], 170, 0.45);
+    this.ring(cx, cy, 40, '#2B2B2B', 0.3);
+
+    if (r.rampage) {
+      // 点滅中の暴走機を制圧 → コンボ加算、ボーナスは 50 + コンボ×10
+      const n = this.addCombo();
+      const gain = 50 + n * 10;
+      this.bonus += gain;
+      this.api.sound.play('coin');
+      this.api.sound.tone(660 + Math.min(12, n) * 45, 0.09, 'square', 0.2, 990 + Math.min(12, n) * 60);
+      this.onomato(cx, cy - 12, '制圧 +' + gain, '#FFE066');
+      this.comboPop(cx, r.y - 26, n);
+      if (n > 0 && n % 5 === 0) {
+        this.api.sound.tone(880 + n * 30, 0.16, 'triangle', 0.18, 1320);
+        this.burst(cx, r.y - 20, 12, ['#FFE066', '#FFFFFF', '#FFB43A'], 150, 0.5);
+      }
+      this.setTotal();
+    } else {
+      // 通常ロボットの制圧ではコンボがリセット
+      this.breakCombo();
+      if (!byBlast) this.onomato(cx, cy - 30, 'ドカッ！', '#FFFFFF');
+    }
+  },
+
+  doStomp() {
+    if (this.dead || this.cool > 0) return;
+    this.cool = 0.15;
+
+    let target = null;
+    for (let i = 0; i < this.robots.length; i++) {
+      const r = this.robots[i];
+      if (r.phase !== 'run') continue;
+      if (!target || r.x > target.x) target = r;
+    }
+    if (!target) {
+      // 空振り：無音・無ペナルティ（ただしコンボはリセット）
+      this.breakCombo();
+      return;
+    }
+
+    if (target.rampage && target.fuse <= 0) {
+      // 点滅終了後のタップ＝即爆発（コンボリセットは explode 内で扱う）
+      const idx = this.robots.indexOf(target);
+      if (idx >= 0) this.robots.splice(idx, 1);
+      this.onomato(target.x + target.w / 2, target.y - 26, 'まずい！', '#FF9A8A');
+      this.explode(target);
+      return;
+    }
+    this.crush(target, false);
+  },
+
+  /* ---------------- update ---------------- */
+  update(dt) {
+    if (!this.api) return;
+    if (!(dt > 0)) dt = 0.016;
+    if (dt > 0.05) dt = 0.05;
+    this.wp += dt;
+
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 34);
+    if (this.redFlash > 0) this.redFlash = Math.max(0, this.redFlash - dt * 2.2);
+    if (this.cool > 0) this.cool -= dt;
+    if (this.comboGlow > 0) this.comboGlow = Math.max(0, this.comboGlow - dt * 2.2);
+    if (this.stomp) { this.stomp.t -= dt; if (this.stomp.t <= 0) this.stomp = null; }
+
+    for (let i = this.parts.length - 1; i >= 0; i--) {
+      const p = this.parts[i];
+      p.life -= dt;
+      if (p.life <= 0) { this.parts.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g || 380) * dt;
+    }
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      const g = this.rings[i];
+      g.life -= dt;
+      if (g.life <= 0) { this.rings.splice(i, 1); continue; }
+      g.r = g.maxR * (1 - g.life / g.max);
+    }
+    for (let i = this.fx.length - 1; i >= 0; i--) {
+      const f = this.fx[i];
+      f.t += dt;
+      if (f.t > 0.35) this.fx.splice(i, 1);
+    }
+    for (let i = this.pops.length - 1; i >= 0; i--) {
+      const p = this.pops[i];
+      p.t += dt;
+      if (p.t > 0.75) this.pops.splice(i, 1);
+    }
+
+    if (this.dead) {
+      if (this.ended === 'dead') this.bgOff += 40 * dt;
+      if (this.endT > 0) {
+        this.endT -= dt;
+        if (this.endT <= 0 && !this.overCalled) {
+          this.overCalled = true;
+          if (this.ended === 'clear') this.api.clear(); else this.api.gameOver();
+        }
+      }
+      return;
+    }
+
+    const inp = this.api.input;
+    if (inp) {
+      if (inp.aPressed || inp.tap || (inp.pointer && inp.pointer.pressed)) {
+        this.hintT = 0;
+        this.doStomp();
+      }
+    }
+    if (this.hintT > 0) this.hintT -= dt;
+
+    this.elapsed += dt;
+    if (this.elapsed >= this.GOAL) {
+      this.elapsed = this.GOAL;
+      this.setTotal();
+      this.doClear();
+      return;
+    }
+    this.setTotal();
+
+    const p = this.params();
+    this.bgOff += p.spd * dt;
+
+    this.spawnT += dt;
+    if (this.elapsed >= 3.0 && this.spawnT >= p.iv) {
+      if (this.robots.length < 4) {
+        this.spawnT = 0;
+        this.spawnRobot(p);
+      } else {
+        this.spawnT = p.iv;
+      }
+    }
+
+    for (let i = this.robots.length - 1; i >= 0; i--) {
+      const r = this.robots[i];
+      r.t += dt;
+      if (r.phase === 'crush') {
+        if (r.t >= 0.3) this.robots.splice(i, 1);
+        continue;
+      }
+      r.x -= r.spd * dt;
+
+      if (r.rampage) {
+        // 点滅（fuse>0）→ 点滅終了でarmed（fuse<=0）→ 左端到达で爆発
+        r.fuse -= dt;
+        if (r.fuse <= 0) {
+          r.fuse = 0;
+          if (r.armed !== true) {
+            r.armed = true;
+            this.api.sound.tone(150, 0.16, 'sawtooth', 0.18, 96);
+          }
+        }
+      }
+
+      if (r.x <= 0) {
+        this.robots.splice(i, 1);
+        if (r.rampage) {
+          // 放置した暴走機は左端で爆発（画面が揺れ、半径60pxの接触死）＝コンボリセット
+          this.explode(r, 10, 266);
+          if (this.dead) return;
+        } else {
+          // 通常ロボットは潰さなくても無害：左端を越えれば消滅
+          this.pass++;
+          this.burst(6, r.y + r.h / 2, 6, ['#FFFFFF', '#E8D6B8', '#B08A5A'], 90, 0.35);
+        }
+        continue;
+      }
+    }
+
+    let armed = 0;
+    for (let i = 0; i < this.robots.length; i++) {
+      const r = this.robots[i];
+      if (r.rampage && r.phase === 'run' && r.fuse <= 0) armed++;
+    }
+    if (armed > 0) {
+      this.beepT -= dt;
+      if (this.beepT <= 0) {
+        this.beepT = 0.3;
+        this.api.sound.tone(110, 0.07, 'square', 0.10, 96);
+      }
+    } else { this.beepT = 0; }
+  },
+
+  spawnRobot(p) {
+    const U = this.api.util;
+    const rampage = Math.random() < p.rr;
+    this.robots.push({
+      x: this.W + 20, y: 252, w: 44, h: 28,
+      spd: p.spd * U.rand(0.96, 1.06),
+      rampage: rampage,
+      fuse: rampage ? p.fuse : 0,
+      fuseMax: p.fuse,
+      armed: false,
+      phase: 'run',
+      t: 0,
+      wob: U.rand(0, 6.283)
+    });
+    if (rampage) this.api.sound.tone(520, 0.06, 'square', 0.08, 700);
+  },
+
+  /* ---------------- draw ---------------- */
+  draw(ctx) {
+    const W = this.W, H = this.H;
+    ctx.save();
+    const sh = this.shake;
+    if (sh > 0.2) ctx.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
+
+    this.drawBG(ctx);
+    this.drawFloor(ctx);
+
+    for (let i = 0; i < this.robots.length; i++) this.drawRobot(ctx, this.robots[i]);
+
+    this.drawStomp(ctx);
+
+    for (let i = 0; i < this.rings.length; i++) {
+      const g = this.rings[i];
+      const a = Math.max(0, g.life / g.max);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = g.c;
+      ctx.lineWidth = 5 * a + 1;
+      ctx.beginPath(); ctx.arc(g.x, g.y, g.r, 0, 6.283); ctx.stroke();
+      ctx.restore();
+    }
+
+    for (let i = 0; i < this.parts.length; i++) {
+      const p = this.parts[i];
+      const a = Math.max(0, Math.min(1, p.life / p.max));
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = p.c;
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    for (let i = 0; i < this.fx.length; i++) this.drawFx(ctx, this.fx[i]);
+    for (let i = 0; i < this.pops.length; i++) this.drawPop(ctx, this.pops[i]);
+
+    ctx.restore();
+
+    if (this.redFlash > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.5, this.redFlash * 0.5);
+      ctx.fillStyle = '#FF2200';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    this.drawHUD(ctx);
+  },
+
+  drawBG(ctx) {
+    const W = this.W, F = this.FLOOR;
+    const wallBottom = 264;
+
+    // 壁（温かみのあるクロス）
+    const g = ctx.createLinearGradient(0, 0, 0, F);
+    g.addColorStop(0, '#FCF5E6');
+    g.addColorStop(0.55, '#F2E6CF');
+    g.addColorStop(1, '#E6D5B8');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, F);
+
+    // クロスの縦ストライプ
+    ctx.save();
+    const sp = 46;
+    const off0 = ((this.bgOff * 0.16) % sp + sp) % sp;
+    ctx.fillStyle = 'rgba(214,192,158,0.40)';
+    for (let x = -off0; x < W + sp; x += sp) ctx.fillRect(x, 0, 18, wallBottom);
+    ctx.restore();
+
+    // 天井の陰
+    ctx.save();
+    const cg = ctx.createLinearGradient(0, 0, 0, 40);
+    cg.addColorStop(0, 'rgba(70,50,30,0.30)');
+    cg.addColorStop(1, 'rgba(70,50,30,0)');
+    ctx.fillStyle = cg;
+    ctx.fillRect(0, 0, W, 40);
+    ctx.restore();
+
+    // 吊灯りランプ（手前側・床より奥）
+    ctx.save();
+    const lampTile = this.lampTile;
+    const offL = ((this.bgOff * 0.45) % lampTile + lampTile) % lampTile;
+    for (let i = 0; i < this.lamps.length; i++) {
+      const lp = this.lamps[i];
+      for (let rep = -1; rep <= 1; rep++) {
+        const lx = lp.x - offL + rep * lampTile;
+        if (lx < -40 || lx > W + 40) continue;
+        ctx.strokeStyle = '#6B5334';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(lx, 0); ctx.lineTo(lx, lp.len); ctx.stroke();
+        ctx.fillStyle = '#F6D98A';
+        ctx.strokeStyle = '#3A2A16';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(lx - 15, lp.len + 14);
+        ctx.lineTo(lx - 7, lp.len);
+        ctx.lineTo(lx + 7, lp.len);
+        ctx.lineTo(lx + 15, lp.len + 14);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.save();
+        ctx.globalAlpha = 0.20;
+        ctx.fillStyle = '#FFE9A8';
+        ctx.beginPath(); ctx.arc(lx, lp.len + 20, 20, 0, 6.283); ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+
+    // 壁の額装（床より十分上＝棚に見えない高さ）
+    ctx.save();
+    const frameTile = this.frameTile;
+    const offF = ((this.bgOff * 0.3) % frameTile + frameTile) % frameTile;
+    for (let i = 0; i < this.frames.length; i++) {
+      const fr = this.frames[i];
+      for (let rep = -1; rep <= 1; rep++) {
+        const fx = fr.x - offF + rep * frameTile;
+        if (fx + fr.w < -30 || fx > W + 30) continue;
+        ctx.fillStyle = '#8A5A32';
+        ctx.strokeStyle = '#3A2A16';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.rect(fx, fr.y, fr.w, fr.h); ctx.fill(); ctx.stroke();
+        const ix = fx + 6, iy = fr.y + 6, iw = fr.w - 12, ih = fr.h - 12;
+        if (fr.kind === 0) {
+          ctx.fillStyle = '#BFE3F5';
+          ctx.fillRect(ix, iy, iw, ih * 0.6);
+          ctx.fillStyle = '#8FCB7A';
+          ctx.fillRect(ix, iy + ih * 0.6, iw, ih * 0.4);
+          ctx.fillStyle = '#FFE9A8';
+          ctx.beginPath(); ctx.arc(ix + iw * 0.72, iy + ih * 0.26, 4.5, 0, 6.283); ctx.fill();
+        } else {
+          ctx.fillStyle = '#FFF6E2';
+          ctx.fillRect(ix, iy, iw, ih);
+          ctx.fillStyle = '#E86A5A';
+          ctx.beginPath();
+          ctx.moveTo(ix + iw * 0.2, iy + ih * 0.85);
+          ctx.lineTo(ix + iw * 0.5, iy + ih * 0.25);
+          ctx.lineTo(ix + iw * 0.8, iy + ih * 0.85);
+          ctx.closePath(); ctx.fill();
+        }
+        ctx.strokeStyle = '#3A2A16';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(ix, iy, iw, ih);
+      }
+    }
+    ctx.restore();
+
+    // 腰壁（床の直上・ロボットより奥）
+    ctx.save();
+    ctx.fillStyle = '#D9C39C';
+    ctx.fillRect(0, 226, W, wallBottom - 226);
+    ctx.strokeStyle = '#B79C71';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, 226); ctx.lineTo(W, 226); ctx.stroke();
+    const wp2 = 120;
+    const offW = ((this.bgOff * 0.5) % wp2 + wp2) % wp2;
+    ctx.strokeStyle = 'rgba(160,132,92,0.55)';
+    ctx.lineWidth = 2;
+    for (let x = -offW; x < W + wp2; x += wp2) {
+      ctx.beginPath(); ctx.moveTo(x, 230); ctx.lineTo(x, wallBottom - 2); ctx.stroke();
+    }
+    ctx.restore();
+
+    // 踢脚板（床と壁の境目を強く描いて「床」を明確にする）
+    ctx.save();
+    const bg2 = ctx.createLinearGradient(0, wallBottom, 0, F);
+    bg2.addColorStop(0, '#9A6A3C');
+    bg2.addColorStop(1, '#6E4623');
+    ctx.fillStyle = bg2;
+    ctx.fillRect(0, wallBottom, W, F - wallBottom);
+    ctx.fillStyle = 'rgba(255,226,180,0.45)';
+    ctx.fillRect(0, wallBottom, W, 3);
+    ctx.strokeStyle = '#3A2412';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, wallBottom); ctx.lineTo(W, wallBottom); ctx.stroke();
+    ctx.restore();
+  },
+
+  drawFloor(ctx) {
+    const W = this.W, H = this.H, F = this.FLOOR;
+    ctx.save();
+
+    // 床（木目）
+    const g = ctx.createLinearGradient(0, F, 0, H);
+    g.addColorStop(0, '#C08A52');
+    g.addColorStop(0.35, '#A9713C');
+    g.addColorStop(1, '#7E4F27');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, F, W, H - F);
+
+    // 手前エッジのハイライト
+    ctx.fillStyle = 'rgba(255,226,178,0.45)';
+    ctx.fillRect(0, F + 2, W, 3);
+
+    // 板目（斜めの継ぎ目）
+    ctx.strokeStyle = 'rgba(84,50,22,0.55)';
+    ctx.lineWidth = 2;
+    const pp = 84;
+    const offp = ((this.bgOff) % pp + pp) % pp;
+    for (let x = -offp; x < W + pp; x += pp) {
+      ctx.beginPath(); ctx.moveTo(x, F); ctx.lineTo(x - 20, H); ctx.stroke();
+    }
+    // 横の板ライン
+    ctx.strokeStyle = 'rgba(84,50,22,0.35)';
+    ctx.beginPath(); ctx.moveTo(0, F + 30); ctx.lineTo(W, F + 30); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, F + 58); ctx.lineTo(W, F + 58); ctx.stroke();
+
+    // 床の境目（太い黒ライン）
+    ctx.strokeStyle = '#2A1B10';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(0, F); ctx.lineTo(W, F); ctx.stroke();
+
+    // 走行レーンの光
+    ctx.strokeStyle = 'rgba(255,240,210,0.45)';
+    ctx.lineWidth = 2;
+    const off2 = ((this.bgOff * 1.4) % 60 + 60) % 60;
+    for (let x = -off2; x < W + 60; x += 60) {
+      ctx.beginPath(); ctx.moveTo(x, F + 10); ctx.lineTo(x + 26, F + 10); ctx.stroke();
+    }
+    ctx.restore();
+  },
+
+  robotPath(ctx, x, y, w, h) {
+    const r = 7;
+    const inL = 6, inR = 6;
+    ctx.beginPath();
+    ctx.moveTo(x + inL + r, y);
+    ctx.lineTo(x + w - inL - r, y);
+    ctx.quadraticCurveTo(x + w - inL, y, x + w - inL, y + r);
+    ctx.lineTo(x + w - inR, y + h - r - 2);
+    ctx.quadraticCurveTo(x + w - inR, y + h - 2, x + w - inR - r, y + h - 2);
+    ctx.lineTo(x + inR + r, y + h - 2);
+    ctx.quadraticCurveTo(x + inR, y + h - 2, x + inR, y + h - r - 2);
+    ctx.lineTo(x + inL, y + r);
+    ctx.quadraticCurveTo(x + inL, y, x + inL + r, y);
+    ctx.closePath();
+  },
+
+  drawRobot(ctx, r) {
+    const cx = r.x + r.w / 2;
+    const cy = r.y + r.h / 2;
+    const F = this.FLOOR;
+
+    if (r.phase === 'crush') {
+      const k = Math.min(1, r.t / 0.3);
+      ctx.save();
+      ctx.globalAlpha = 1 - k;
+      ctx.translate(cx, r.y + r.h);
+      ctx.scale(1 + k * 0.7, Math.max(0.06, 1 - k * 1.1));
+      ctx.translate(-cx, -(r.y + r.h));
+      this.robotPath(ctx, r.x, r.y, r.w, r.h);
+      ctx.fillStyle = r.rampage ? '#FFB3A8' : '#F2F2F2';
+      ctx.fill();
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    const blinking = r.rampage && r.fuse > 0;
+    const armed = r.rampage && r.fuse <= 0;
+    let body = '#FFFFFF';
+    let eye = '#0066FF';
+    if (r.rampage) {
+      body = '#FF3322';
+      eye = '#FFE9E4';
+      if (blinking) {
+        const on = Math.floor(r.t / 0.1667) % 2 === 0;
+        body = on ? '#FFFFFF' : '#FF3322';
+        eye = on ? '#0066FF' : '#FFE9E4';
+      }
+    }
+
+    // 床に接する影（接地感を強める）
+    ctx.save();
+    ctx.fillStyle = 'rgba(40,24,10,0.30)';
+    ctx.beginPath();
+    ctx.ellipse(cx, F + 3, r.w * 0.55, 5.5, 0, 0, 6.283);
+    ctx.fill();
+    ctx.restore();
+
+    // 暴走のオーラ
+    if (r.rampage) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.wp * (armed ? 22 : 12));
+      ctx.save();
+      ctx.globalAlpha = 0.18 + pulse * 0.22;
+      ctx.fillStyle = '#FF2200';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, r.w * 0.85, r.h * 1.1, 0, 0, 6.283);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 車輪（床ラインに接する位置）
+    ctx.save();
+    const wr = 6;
+    const wy = r.y + r.h - 6;
+    for (let i = 0; i < 2; i++) {
+      const wx = cx + (i === 0 ? -13 : 13);
+      ctx.fillStyle = '#2B2B2B';
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(wx, wy, wr, 0, 6.283); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#9A9A9A';
+      ctx.lineWidth = 2;
+      const a = -this.bgOff * 0.09 + r.wob;
+      ctx.beginPath();
+      ctx.moveTo(wx - Math.cos(a) * wr, wy - Math.sin(a) * wr);
+      ctx.lineTo(wx + Math.cos(a) * wr, wy + Math.sin(a) * wr);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 本体
+    ctx.save();
+    this.robotPath(ctx, r.x, r.y, r.w, r.h);
+    ctx.fillStyle = body;
+    ctx.fill();
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 5;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
+
+    // ツヤ
+    ctx.save();
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.moveTo(r.x + 9, r.y + 5);
+    ctx.lineTo(r.x + 20, r.y + 5);
+    ctx.lineTo(r.x + 14, r.y + 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 目（左＝進行方向）
+    ctx.save();
+    ctx.fillStyle = '#1A1A1A';
+    ctx.beginPath();
+    ctx.ellipse(r.x + 14, r.y + 12, 8, 6.5, 0, 0, 6.283);
+    ctx.fill();
+    ctx.fillStyle = eye;
+    ctx.beginPath();
+    ctx.ellipse(r.x + 13, r.y + 12, 4.6, 4.2, 0, 0, 6.283);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(r.x + 11.5, r.y + 10.3, 1.6, 0, 6.283);
+    ctx.fill();
+    ctx.restore();
+
+    // 上面のスリット
+    ctx.save();
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 2.5;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(r.x + 26 + i * 6, r.y + 5);
+      ctx.lineTo(r.x + 26 + i * 6, r.y + 11);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 暴走ゲージ（点滅中は残り点滅時間）
+    if (r.rampage && blinking) {
+      const k = 1 - r.fuse / r.fuseMax;
+      ctx.save();
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 3;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath(); ctx.rect(r.x + 4, r.y - 12, r.w - 8, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = k > 0.66 ? '#FF2200' : (k > 0.33 ? '#FFAA00' : '#FF6600');
+      ctx.fillRect(r.x + 5.5, r.y - 10.5, (r.w - 11) * Math.max(0, Math.min(1, k)), 4);
+      ctx.restore();
+    }
+
+    // 点滅終了後＝即爆発状態
+    if (armed) {
+      ctx.save();
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 3;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath(); ctx.rect(r.x + 4, r.y - 12, r.w - 8, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#FF2200';
+      ctx.fillRect(r.x + 5.5, r.y - 10.5, r.w - 11, 4);
+      if (Math.floor(this.wp * 12) % 2 === 0) {
+        ctx.fillStyle = '#FF2200';
+        ctx.font = 'bold 14px "Hiragino Maru Gothic ProN","Yu Gothic",sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText('!', cx, r.y - 16);
+      }
+      ctx.restore();
+    }
+  },
+
+  drawStomp(ctx) {
+    if (!this.stomp) return;
+    const k = Math.max(0, this.stomp.t / 0.3);
+    const x = this.stomp.x, y = this.stomp.y;
+    ctx.save();
+    ctx.globalAlpha = 0.35 + k * 0.65;
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    const s = 1 + (1 - k) * 0.5;
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * 6.283 + 0.2;
+      const r1 = 12 * s, r2 = (26 + (i % 2) * 10) * s;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * r1, y - 6 + Math.sin(a) * r1 * 0.5);
+      ctx.lineTo(x + Math.cos(a) * r2, y - 6 + Math.sin(a) * r2 * 0.5);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#FFFFFF';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.ellipse(x, y - 4, 20 * s, 8 * s, 0, 0, 6.283);
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  },
+
+  drawFx(ctx, f) {
+    const k = f.t / 0.35;
+    const sc = 0.7 + Math.min(1, k * 4) * 0.5 - k * 0.15;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - k * k);
+    ctx.translate(f.x, f.y - k * 12);
+    ctx.rotate(-0.12);
+    ctx.scale(sc, sc);
+    ctx.font = 'bold 24px "Hiragino Maru Gothic ProN","Yu Gothic","Meiryo",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 7;
+    ctx.strokeText(f.txt, 0, 0);
+    ctx.fillStyle = f.c || '#FFFFFF';
+    ctx.fillText(f.txt, 0, 0);
+    ctx.restore();
+  },
+
+  // COMBO×N ポップ（ロボット上部）
+  drawPop(ctx, p) {
+    const k = Math.max(0, Math.min(1, p.t / 0.75));
+    const grow = Math.min(1, p.t * 9);
+    const sc = 0.55 + grow * 0.6 - k * 0.15;
+    const col = p.n >= 8 ? '#FF7A5A' : (p.n >= 5 ? '#FFB43A' : '#FFE066');
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - k * k);
+    ctx.translate(p.x, p.y - k * 26);
+    ctx.rotate(Math.sin(p.t * 14) * 0.06);
+    ctx.scale(sc, sc);
+    ctx.font = 'bold 22px "Hiragino Maru Gothic ProN","Yu Gothic","Meiryo",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    const txt = 'COMBO×' + p.n;
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 7;
+    ctx.strokeText(txt, 0, 0);
+    ctx.fillStyle = col;
+    ctx.fillText(txt, 0, 0);
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = 1.2;
+    ctx.strokeText(txt, 0, 0);
+    ctx.restore();
+  },
+
+  /* ---------------- HUD ---------------- */
+  panel(ctx, x, y, w, h, a) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(22,16,10,' + (a === undefined ? 0.58 : a) + ')';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, 8);
+    else ctx.rect(x, y, w, h);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,222,160,0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+  },
+
+  // 最大幅を超えたら縮小して必ずおさめる（はみ出し防止）
+  fitText(ctx, txt, x, y, maxW, font, fill, stroke, lw, align) {
+    ctx.save();
+    ctx.font = font;
+    ctx.textAlign = align || 'left';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    let w = 0;
+    try { w = ctx.measureText(txt).width; } catch (e) { w = txt.length * 8; }
+    if (!(w > 0)) w = txt.length * 8;
+    let sc = 1;
+    if (w > maxW) sc = maxW / w;
+    ctx.translate(x, y);
+    ctx.scale(sc, sc);
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = (lw || 4) / sc;
+      ctx.strokeText(txt, 0, 0);
+    }
+    ctx.fillStyle = fill;
+    ctx.fillText(txt, 0, 0);
+    ctx.restore();
+  },
+
+  drawHUD(ctx) {
+    const W = this.W, H = this.H;
+    const F1 = '"Hiragino Maru Gothic ProN","Yu Gothic","Meiryo",sans-serif';
+    const M = 14;          // 左右マージン
+    const BAR = 62;        // 上部バーの高さ
+    const ROW = 47;        // 2行目
+    const SAFE_Y = 116;
+
+    ctx.save();
+
+    // ---- 上部バー（1行目＝生存 / 2行目＝SCORE・BEST）----
+    ctx.fillStyle = 'rgba(26,18,12,0.60)';
+    ctx.fillRect(0, 0, W, BAR);
+    ctx.fillStyle = 'rgba(255,206,120,0.55)';
+    ctx.fillRect(0, BAR, W, 2);
+
+    this.fitText(ctx, '生存 ' + this.elapsed.toFixed(1) + 's', M, 15, W * 0.5,
+      'bold 19px ' + F1, '#FFFFFF', '#1A1208', 4);
+    const left = Math.max(0, this.GOAL - this.elapsed);
+    this.fitText(ctx, 'GOAL まで ' + Math.ceil(left) + 's', W - M, 15, W * 0.4,
+      'bold 13px ' + F1, '#FFE9A8', '#1A1208', 3, 'right');
+
+    // 1行目：progressbar
+    const bx = M, bw = Math.max(60, Math.min(210, W - M * 2));
+    const by = 27, bh = 9;
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 4); else ctx.rect(bx, by, bw, bh);
+    ctx.fill();
+    const k = Math.max(0, Math.min(1, this.elapsed / this.GOAL));
+    if (k > 0.001) {
+      ctx.fillStyle = '#7CE07C';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(bx, by, Math.max(4, bw * k), bh, 4);
+      else ctx.rect(bx, by, Math.max(4, bw * k), bh);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(bx, by, bw, bh);
+    ctx.restore();
+
+    // 2行目：SCORE（左）／BEST（右）
+    this.fitText(ctx, 'SCORE ' + this.total, M, ROW, W * 0.45,
+      'bold 15px ' + F1, '#FFFFFF', '#1A1208', 3);
+    this.fitText(ctx, 'BEST ' + this.best, W - M, ROW, W * 0.35,
+      'bold 14px ' + F1, '#FFD86B', '#1A1208', 3, 'right');
+
+    // ---- 3行目：制圧／COMBO／通過 ----
+    const py = BAR + 8, ph = 24;
+    const pw = 126;
+    this.panel(ctx, M, py, pw, ph, 0.5);
+    this.fitText(ctx, '制圧 ' + this.kills + '機 +' + this.bonus, M + 8, py + ph / 2, pw - 16,
+      'bold 12px ' + F1, '#FFE066', null, 0);
+
+    const pw2 = 106;
+    this.panel(ctx, W - M - pw2, py, pw2, ph, 0.5);
+    this.fitText(ctx, '通過 ' + this.pass + '機', W - M - 8, py + ph / 2, pw2 - 16,
+      'bold 12px ' + F1, '#FFFFFF', null, 0, 'right');
+
+    // COMBO パネル（現在コンボと自己最高コンボを常時表示）
+    const cw = 178;
+    const cx0 = Math.round(W / 2 - cw / 2);
+    const glow = Math.max(0, Math.min(1, this.comboGlow));
+    const active = this.combo > 0;
+
+    ctx.save();
+    if (active) {
+      ctx.shadowColor = 'rgba(255,190,60,' + (0.35 + glow * 0.5).toFixed(3) + ')';
+      ctx.shadowBlur = 10 + glow * 12;
+    }
+    this.panel(ctx, cx0, py, cw, ph, active ? 0.62 : 0.45);
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = active
+      ? 'rgba(255,200,80,' + (0.6 + glow * 0.4).toFixed(3) + ')'
+      : 'rgba(255,222,160,0.35)';
+    ctx.lineWidth = 1.5 + glow;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(cx0, py, cw, ph, 8);
+    else ctx.rect(cx0, py, cw, ph);
+    ctx.stroke();
+    ctx.restore();
+
+    const cs = 1 + glow * 0.18;
+    ctx.save();
+    ctx.translate(cx0 + 10, py + ph / 2);
+    ctx.scale(cs, cs);
+    ctx.font = 'bold 13px ' + F1;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#1A1208';
+    ctx.lineWidth = 3;
+    const ctxt = 'COMBO ×' + this.combo;
+    ctx.strokeText(ctxt, 0, 0);
+    ctx.fillStyle = active ? (this.combo >= 5 ? '#FFB43A' : '#FFE066') : '#CFC6B4';
+    ctx.fillText(ctxt, 0, 0);
+    ctx.restore();
+
+    this.fitText(ctx, '最高 ×' + this.bestCombo, cx0 + cw - 10, py + ph / 2, 74,
+      'bold 11px ' + F1, '#FFD8A0', null, 0, 'right');
+
+    // ---- SAFE カウント（バーより下・中央）----
+    if (this.elapsed < 3.0 && !this.dead) {
+      const msg = 'SAFE ' + Math.ceil(3.0 - this.elapsed);
+      ctx.save();
+      ctx.font = 'bold 15px ' + F1;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(msg).width;
+      this.panel(ctx, W / 2 - tw / 2 - 12, SAFE_Y - 12, tw + 24, 24, 0.62);
+      ctx.fillStyle = '#B8FFB8';
+      ctx.fillText(msg, W / 2, SAFE_Y);
+      ctx.restore();
+    }
+
+    // ---- チュートリアル（画面中央・重ならない位置）----
+    if (this.hintT > 0 && !this.dead) {
+      const a = Math.min(1, this.hintT / 1.2);
+      const msg = (this.api && this.api.isTouch)
+        ? 'タップで最右のロボットを踏みつぶす！'
+        : 'スペース / クリックで最右のロボットを踏みつぶす！';
+      const msg2 = '赤点滅の暴走機を点滅中に連続制圧でCOMBO！ボーナス 50＋COMBO×10';
+      const msg3 = '通常機の制圧・空振り・暴発でCOMBOは0に（放置機は左端で爆発して接触死）';
+      const cy = 160;
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.font = 'bold 17px ' + F1;
+      const w1 = ctx.measureText(msg).width;
+      ctx.font = 'bold 12px ' + F1;
+      const w2 = ctx.measureText(msg2).width;
+      const w3 = ctx.measureText(msg3).width;
+      const bwid = Math.max(w1, w2, w3) + 28;
+      this.panel(ctx, W / 2 - bwid / 2, cy - 26, bwid, 70, 0.58);
+      ctx.font = 'bold 17px ' + F1;
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 5;
+      ctx.strokeText(msg, W / 2, cy - 10);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(msg, W / 2, cy - 10);
+      ctx.font = 'bold 12px ' + F1;
+      ctx.lineWidth = 4;
+      ctx.strokeText(msg2, W / 2, cy + 10);
+      ctx.fillStyle = '#FFE066';
+      ctx.fillText(msg2, W / 2, cy + 10);
+      ctx.strokeText(msg3, W / 2, cy + 28);
+      ctx.fillStyle = '#FFD9D2';
+      ctx.fillText(msg3, W / 2, cy + 28);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  },
+
+  debug() {
+    const api = this.api;
+    let player = null;
+    if (this.stomp) player = { x: this.stomp.x, y: this.stomp.y - 6 };
+    let hp = 1;
+    if (this.dead) hp = 0;
+    let score = 0;
+    if (api && typeof api.score === 'number') score = api.score;
+    else if (this.total !== undefined) score = this.total;
+    return {
+      player: player,
+      enemies: this.robots ? this.robots.length : 0,
+      hp: hp,
+      score: score
+    };
+  }
+};
+// ===== ここまで =====
+__boot(typeof Game !== "undefined" ? Game : null);
+</script>
+</body>
+</html>
