@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261206-170011-local-llm-blackwell", "title": "ウチサマよけ爆弾", "summary": "宇宙ステーションの居住デッキを暴走ロボット掃除機が次々と横切っていく。ワンボタンで踏み潰すか避けるかを瞬時に判断し、生き残る時間を競う約3分の反射神経ゲーム。", "rules": ["赤く点滅する暴走機だけを点滅中に踏み潰して制圧する。点滅終了後に踏むか放置すると大爆発し、被弾するとゲームオーバー。", "白い通常機（ウチサマ）は踏むと感電スタンと減点のペナルティを受けるため、踏まずにそのまま左端へ通過させる。", "標的がいない時の空振りでも大きな隙が生じる。暴走機を連続制圧してコンボを稼ぎ、180秒間生き残ればクリア。"], "controls": {"スマホ": "画面のどこでもタップすると、狙いを定めた標的1機を踏み潰す。", "PC": "スペースキー、Zキー、または左クリックで、狙いを定めた標的1機を踏み潰す。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "ワンボタン", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261206-170011-local-llm-blackwell", "title": "ウチサマよけ爆弾", "summary": "宇宙ステーションの居住デッキを暴走ロボット掃除機が次々と横切っていく。ワンボタンで踏み潰すか避けるかを瞬時に判断し、生き残る時間を競う約3分の反射神経ゲーム。", "rules": ["照準（枠と矢印）がついた機体を狙う。赤く点滅する暴走機だけを点滅中に踏み潰して制圧する。点滅終了後に踏むか放置すると大爆発し、被弾するとゲームオーバー。", "白い通常機（ウチサマ）は踏むと感電スタンと減点のペナルティを受けるため、踏まずにそのまま左端へ通過させる。", "標的がいない時の空振りでも大きな隙が生じる。暴走機を連続制圧してコンボを稼ぎ、180秒間生き残ればクリア。"], "controls": {"スマホ": "画面のどこでもタップすると、照準（LOCK ON）がついた標的1機を踏み潰す。", "PC": "スペースキー、Zキー、または左クリックで、照準（LOCK ON）がついた標的1機を踏み潰す。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "ワンボタン", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -862,6 +862,31 @@ const Game = {
     this.saveBest();
   },
 
+  // 現在狙うべき標的を判定（左端へ迫る最も危険な暴走機を優先、いなければ最も左の通常機）
+  getTarget() {
+    let target = null;
+    let rampages = [];
+    for (let i = 0; i < this.robots.length; i++) {
+      const r = this.robots[i];
+      if (r.phase === 'run' && r.rampage) rampages.push(r);
+    }
+
+    if (rampages.length > 0) {
+      for (let i = 0; i < rampages.length; i++) {
+        const r = rampages[i];
+        if (!target || r.x < target.x) target = r;
+      }
+    } else {
+      for (let i = 0; i < this.robots.length; i++) {
+        const r = this.robots[i];
+        if (r.phase === 'run') {
+          if (!target || r.x < target.x) target = r;
+        }
+      }
+    }
+    return target;
+  },
+
   // 暴走機の爆発
   explode(r, atX, atY) {
     const U = this.api.util;
@@ -964,30 +989,10 @@ const Game = {
     }
     if (this.cool > 0) return;
 
-    // 画面内に暴走機がいる場合は、最右の暴走機を優先迎撃
-    // 暴走機がおらず通常機のみの場合は、最右の通常機が標的（＝誤爆して感電スタン）
-    let target = null;
-    let rampages = [];
-    for (let i = 0; i < this.robots.length; i++) {
-      const r = this.robots[i];
-      if (r.phase === 'run' && r.rampage) rampages.push(r);
-    }
+    // 現在の照準対象を取得
+    const target = this.getTarget();
 
-    if (rampages.length > 0) {
-      for (let i = 0; i < rampages.length; i++) {
-        const r = rampages[i];
-        if (!target || r.x > target.x) target = r;
-      }
-    } else {
-      for (let i = 0; i < this.robots.length; i++) {
-        const r = this.robots[i];
-        if (r.phase === 'run') {
-          if (!target || r.x > target.x) target = r;
-        }
-      }
-    }
-
-    // 標的がいない空振り：硬直スキ（0.45秒）発生＋コンボリセット（連打防止）
+    // 標的がいない空振り：硬直スキ発生＋コンボリセット
     if (!target) {
       this.cool = 0.42;
       this.breakCombo(false);
@@ -1182,6 +1187,12 @@ const Game = {
 
     for (let i = 0; i < this.robots.length; i++) this.drawRobot(ctx, this.robots[i]);
 
+    // 照準（どの機体がターゲットになっているかを表示）
+    if (!this.dead) {
+      const curTarget = this.getTarget();
+      if (curTarget) this.drawLockOn(ctx, curTarget);
+    }
+
     this.drawStomp(ctx);
     this.drawSparks(ctx);
 
@@ -1229,6 +1240,91 @@ const Game = {
     }
 
     this.drawHUD(ctx);
+  },
+
+  // 標的ロックオン表示（破壊対象を明示するレティクル＆マーカー）
+  drawLockOn(ctx, target) {
+    const cx = target.x + target.w / 2;
+    const cy = target.y + target.h / 2;
+    const bob = Math.sin(this.wp * 8) * 4;
+    const isRampage = target.rampage;
+    const isArmed = isRampage && target.fuse <= 0;
+
+    let col = '#00E5FF';
+    let text = 'LOCK ON';
+    let warning = false;
+
+    if (isRampage) {
+      if (isArmed) {
+        col = '#FF1100';
+        text = '押すと爆発！';
+        warning = true;
+      } else {
+        col = '#FFD000';
+        text = '制圧 TARGET';
+      }
+    } else {
+      col = '#55DD88';
+      text = 'ウチサマ (踏むな!)';
+    }
+
+    ctx.save();
+    // ロックオンの薄いガイドライン
+    ctx.strokeStyle = col;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(cx, 80);
+    ctx.lineTo(cx, target.y - 24 + bob);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1.0;
+
+    // 頭上の矢印 ▼
+    const ay = target.y - 20 + bob;
+    ctx.fillStyle = col;
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, ay + 6);
+    ctx.lineTo(cx - 7, ay - 4);
+    ctx.lineTo(cx + 7, ay - 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 標的ラベル
+    ctx.font = 'bold 11px "Hiragino Maru Gothic ProN","Yu Gothic","Meiryo",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3.5;
+    ctx.strokeText(text, cx, ay - 5);
+    ctx.fillText(text, cx, ay - 5);
+
+    // 機体を囲むロックオン枠 [ ]
+    const pad = 6;
+    const bx = target.x - pad;
+    const by = target.y - pad;
+    const bw = target.w + pad * 2;
+    const bh = target.h + pad * 2;
+    const corner = 7;
+
+    ctx.strokeStyle = col;
+    ctx.lineWidth = warning ? 3 : 2;
+    ctx.beginPath();
+    // 左上
+    ctx.moveTo(bx, by + corner); ctx.lineTo(bx, by); ctx.lineTo(bx + corner, by);
+    // 右上
+    ctx.moveTo(bx + bw - corner, by); ctx.lineTo(bx + bw, by); ctx.lineTo(bx + bw, by + corner);
+    // 右下
+    ctx.moveTo(bx + bw, by + bh - corner); ctx.lineTo(bx + bw, by + bh); ctx.lineTo(bx + bw - corner, by + bh);
+    // 左下
+    ctx.moveTo(bx + corner, by + bh); ctx.lineTo(bx, by + bh); ctx.lineTo(bx, by + bh - corner);
+    ctx.stroke();
+
+    ctx.restore();
   },
 
   drawSparks(ctx) {
@@ -1845,9 +1941,9 @@ const Game = {
       const msg = (this.api && this.api.isTouch)
         ? 'タップで踏みつぶす！（連打厳禁！）'
         : 'スペース / クリックで踏みつぶす！（連打厳禁！）';
-      const msg2 = '【赤点滅】の暴走機だけを点滅中に潰せ！放置・点滅後は大爆発！';
+      const msg2 = '【TARGET照準】がついた機体を踏み潰す！赤点滅中だけを倒せ！';
       const msg3 = '【白のウチサマ】は踏むな！感電スタン＆減点！（スルーで安全通過）';
-      const msg4 = '※空振りも大きなスキが生じます。よく見て1発ずつ狙おう！';
+      const msg4 = '※空振りも大きなスキが生じます。照準をよく見て1発ずつ狙おう！';
       const cy = 165;
       ctx.save();
       ctx.globalAlpha = a;
