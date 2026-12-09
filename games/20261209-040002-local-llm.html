@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261209-040002-local-llm", "title": "どうぐとげ山だっしゅ", "summary": "森を横切り、棘で守られた敵にぶつかると自動で戦う横スクロールMini RPG。倒して得た経験値で攻撃・HPを強化し、道中の回復アイテムを活用して3つの関門を突破せよ！", "rules": ["指を置いたまま上下左右にドラッグして自機（キツネ）を動かし、右端のゴールへ向かえ。", "敵（棘のついた丸いモンスター）に触れると自動戦闘が発生。双方のHPと攻撃力で消耗戦になる。", "敵を倒すと経験値が入り、レベルアップで最大HPと攻撃力が上がる。レベルアップ時はHPが全回復する。", "マップ上に回復アイテム（蜜の果実）が散らばっており、触れるとHPが一定量回復する。倒した敵からも確率でドロップする。", "自機のHPが0以下になりそうになったとき、HPが1で耐える（1回のみ）。以降は回復アイテムが頼り。", "マップは3つのエリア（草原→深い森→とげ山）で構成され、エリアの最後に関門ボスが待っている。", "3つのエリアを突破して最終ボスを倒したらステージクリア。全エリアの自機HPが0になったらゲームオーバー。"], "controls": {"スマホ": "指を画面に置いたまま上下左右にドラッグすると、キツネが同じ量だけ動く。敵に触れると自動戦闘が発生するので、動くルートだけを考えて操作しよう。", "PC": "マウスドラッグまたは矢印キーで上下左右に移動する。敵に触れると自動戦闘が発生する。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261209-040002-local-llm", "title": "どうぐとげ山だっしゅ", "summary": "森を横切り、棘で守られた敵にぶつかると自動で戦う横スクロールMini RPG。倒して得た経験値で攻撃・HPを強化し、道中の回復アイテムを活用して3つの関門を突破せよ！", "rules": ["指を置いたまま上下左右にドラッグ（または矢印キー）して自機（キツネ）を動かし、敵（棘のついた丸いモンスター）に触れると自動戦闘が発生する。戦闘中は0.4秒ごとに互いに攻撃し、双方の攻撃力分だけHPを削り合う消耗戦になる。", "戦闘中の攻撃は位置で変化する。敵がこちらを向いている（正面）時は与ダメ=攻撃力・被ダメ=敵の攻撃力。敵の背後を突いた時は与ダメ1.5倍（急所）、被ダメは半分。戦闘中も移動は可能だが移動量が0.85倍になり、附近の其它の敵にも近接されると攻撃される。", "敵を倒すと経験値が入る（通常10／強敵25／ボス40）。レベルアップ（最大Lv4）で最大HP+10・攻撃力+3が増え、同時にHPが全回復する。", "マップ上には蜜の果実（回復アイテム）が各エリア3個配置されており、触れるとHP+10回復する。倒した敵からは35%の確率で追加ドロップする。", "自機のHPが0以下になりそうになったとき、HPが1で耐える（1回のみ）。使用済みかどうかはHUDに「セーフティあり／使用済」で表示される。以降は回復アイテムが頼り。", "ゲーム開始直後3秒間、および各エリア突入後1.5秒間は無敵（ダメージ無効）になる。"], "controls": {"スマホ": "指を画面に置いたまま上下左右にドラッグすると、キツネがその移動量（1フレーム最大8px）だけ動く。敵に触れると自動戦闘が発生するので、動くルートだけ考えて操作しよう。画面上のボタン（仮想パッド）は表示されない。エリア開始直後は無敵時間の間、ダメージを受けない。", "PC": "マウスドラッグまたは矢印キー（押している間、約230px/秒）で上下左右に移動する。敵に触れると自動戦闘が発生する。制限時間4分以内に関門ボスを倒し、右端のGOALへ触れて3エリアを突破する必要がある。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -695,6 +695,7 @@ const Game = {
     this.api = api;
     this.W = api.W; this.H = api.H;
     this.AW = 1280;
+    this.LIMIT = 240;
     this.PAL = [
       { sky1: '#9fe3ff', sky2: '#e6ffd0', g1: '#8ed257', g2: '#4e9c34', line: '#3a7a26', tree: '#3fa34d', tree2: '#2e8b40', trunk: '#8b5a2b', far: '#b6e59a', name: '草原' },
       { sky1: '#3f6f57', sky2: '#9fd6a8', g1: '#2f6b45', g2: '#173f28', line: '#0f2c1c', tree: '#1f7a3e', tree2: '#145c2e', trunk: '#6b4423', far: '#2a5c40', name: '深い森' },
@@ -719,6 +720,7 @@ const Game = {
     this.dead = false; this.done = false;
     this.kills = 0; this.t = 0;
     this.hintT = 0; this.movedDist = 0; this.lastPx = this.px; this.lastPy = this.py;
+    this.spawnT = 12; this.warnT = 0;
     this.buildArea();
     this.shieldT = 3;
     this.lastPx = this.px; this.lastPy = this.py;
@@ -731,6 +733,7 @@ const Game = {
     this.px = 120; this.py = 220; this.camX = 0;
     this.lastPx = this.px; this.lastPy = this.py;
     this.inv = 1.5; this.shieldT = 0;
+    this.spawnT = 12;
     const y0 = 110, y1 = 326;
     for (let i = 0; i < cfg.n; i++) {
       const x = 340 + (820 / Math.max(1, cfg.n - 1)) * i + U.rand(-26, 26);
@@ -853,15 +856,26 @@ const Game = {
 
   update(dt) {
     if (this.dead || this.done) return;
-    const api = this.api, U = api.util, inp = api.input;
+    const api = this.api, U = api.util, inp = api.input || {};
     this.t += dt;
     if (this.inv > 0) this.inv -= dt;
     if (this.shieldT > 0) this.shieldT -= dt;
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 26);
     if (this.flash > 0) this.flash -= dt * 2;
     if (this.lvlFx > 0) this.lvlFx -= dt;
+    if (this.warnT > 0) this.warnT -= dt;
 
-    if (this.t > 600) { this.dead = true; api.sound.play('over'); api.gameOver(); return; }
+    const left = this.LIMIT - this.t;
+    if (left <= 0) {
+      this.dead = true;
+      api.sound.play('over');
+      api.gameOver();
+      return;
+    }
+    if (left < 60 && this.warnT <= 0) {
+      this.warnT = 1;
+      api.sound.tone(300, 0.12, 'square', 0.12, 200);
+    }
 
     if (this.gateT > 0) {
       this.gateT -= dt;
@@ -876,18 +890,36 @@ const Game = {
 
     let mvx = 0, mvy = 0, mul = 1;
     if (this.gateT <= 0) {
-      if (inp.pointer.down) {
-        mvx += U.clamp(inp.pointer.dx, -6, 6);
-        mvy += U.clamp(inp.pointer.dy, -6, 6);
+      const ptr = inp.pointer;
+      if (ptr && ptr.down) {
+        let dx = Number(ptr.dx), dy = Number(ptr.dy);
+        if (!isFinite(dx)) dx = 0;
+        if (!isFinite(dy)) dy = 0;
+        mvx += U.clamp(dx, -8, 8);
+        mvy += U.clamp(dy, -8, 8);
       }
-      if (inp.stick) { mvx += inp.stick.x * 220 * dt; mvy += inp.stick.y * 220 * dt; }
-      if (inp.left) mvx -= 220 * dt;
-      if (inp.right) mvx += 220 * dt;
-      if (inp.up) mvy -= 220 * dt;
-      if (inp.down) mvy += 220 * dt;
+      let kx = 0, ky = 0;
+      if (inp.left) kx -= 1;
+      if (inp.right) kx += 1;
+      if (inp.up) ky -= 1;
+      if (inp.down) ky += 1;
+      const st = inp.stick;
+      if (kx === 0 && st && isFinite(st.x)) kx = U.clamp(st.x, -1, 1);
+      if (ky === 0 && st && isFinite(st.y)) ky = U.clamp(st.y, -1, 1);
+      if (inp.leftPressed) mvx += 5;
+      if (inp.rightPressed) mvx -= 5;
+      if (inp.upPressed) mvy += 5;
+      if (inp.downPressed) mvy -= 5;
+      if (kx !== 0 || ky !== 0) {
+        const m = Math.max(1, Math.hypot(kx, ky));
+        mvx += (kx / m) * 230 * dt;
+        mvy += (ky / m) * 230 * dt;
+      }
       if (this.fight) mul = 0.85;
       this.px += mvx * mul; this.py += mvy * mul;
     }
+    if (!isFinite(this.px)) this.px = 120;
+    if (!isFinite(this.py)) this.py = 220;
     this.px = U.clamp(this.px, 40, this.AW - 16);
     this.py = U.clamp(this.py, 96, 340);
 
@@ -899,7 +931,7 @@ const Game = {
     const target = U.clamp(this.px - 220, 0, this.AW - this.W);
     this.camX = U.lerp(this.camX, target, 1 - Math.pow(0.001, dt));
 
-    const rage = 1 + Math.min(0.7, this.t / 240);
+    const rage = 1 + Math.min(0.9, this.t / 200);
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       if (e.flash > 0) e.flash -= dt * 4;
@@ -994,6 +1026,28 @@ const Game = {
         this.pop(it.x, it.y - 18, 'HP +10', '#7CFC7C', 13);
         this.burst(it.x, it.y, '#ffe066', 12, 150, 0.5);
         api.addScore(30);
+      }
+    }
+
+    if (this.gateT <= 0) {
+      const maxE = 6 + this.area * 2;
+      this.spawnT -= dt;
+      if (this.spawnT <= 0) {
+        this.spawnT = Math.max(5, 11 - this.area * 2 - this.t * 0.015);
+        let cnt = 0;
+        for (let i = 0; i < this.enemies.length; i++) if (!this.enemies[i].boss) cnt++;
+        if (cnt < maxE) {
+          const strong = this.area > 0 && Math.random() < 0.3;
+          let ex = this.px + U.rand(240, 420);
+          if (ex > this.AW - 60) ex = this.px - U.rand(240, 420);
+          ex = U.clamp(ex, 260, this.AW - 60);
+          const ey = U.rand(110, 330);
+          const e = this.mkEnemy(ex, ey, strong, false);
+          e.hp = e.maxHp = Math.round(e.maxHp * (1 + this.t / 300));
+          e.atk = Math.round(e.atk * (1 + this.t / 320));
+          this.enemies.push(e);
+          this.burst(ex, ey, '#ffffff', 8, 90, 0.4);
+        }
       }
     }
 
@@ -1252,6 +1306,18 @@ const Game = {
     ctx.fillStyle = this.bossAlive ? '#ffb0b0' : '#9fffb0';
     ctx.fillText(this.bossAlive ? 'GOALは BOSS撃破で開く' : 'GOAL 開門済！ 右へ進め', this.W - 178, 50);
 
+    const tl = Math.max(0, this.LIMIT - this.t);
+    const urgent = tl < 60;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    this.rr(ctx, this.W / 2 - 46, 6, 92, 24, 8); ctx.fill();
+    ctx.font = 'bold 15px sans-serif';
+    ctx.lineWidth = 3; ctx.strokeStyle = '#000';
+    ctx.fillStyle = urgent ? (Math.floor(this.t * 4) % 2 === 0 ? '#ff5b5b' : '#ffd75e') : '#ffffff';
+    const tstr = Math.floor(tl / 60) + ':' + ('0' + Math.floor(tl % 60)).slice(-2);
+    ctx.strokeText(tstr, this.W / 2, 24);
+    ctx.fillText(tstr, this.W / 2, 24);
+
     const showHint = this.t < 5 || (this.hintT > 2.5 && this.movedDist < 40);
     if (showHint && this.gateT <= 0) {
       ctx.textAlign = 'center'; ctx.font = 'bold 13px sans-serif';
@@ -1266,8 +1332,8 @@ const Game = {
     if (this.shieldT > 0) {
       ctx.textAlign = 'center'; ctx.font = 'bold 16px sans-serif';
       ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.fillStyle = '#7fe0ff';
-      ctx.strokeText('せいかい！ ' + Math.ceil(this.shieldT), this.W / 2, 40);
-      ctx.fillText('せいかい！ ' + Math.ceil(this.shieldT), this.W / 2, 40);
+      ctx.strokeText('せいかい！ ' + Math.ceil(this.shieldT), this.W / 2, 46);
+      ctx.fillText('せいかい！ ' + Math.ceil(this.shieldT), this.W / 2, 46);
     }
     if (this.gateT > 0) {
       ctx.textAlign = 'center'; ctx.font = 'bold 22px sans-serif';
