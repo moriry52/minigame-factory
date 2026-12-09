@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ゼリー・ボウリング・ゲート（修正版）</title>
+<link rel="icon" type="image/png" href="../favicon-96x96.png?v=6065284c" sizes="96x96" />
+<link rel="icon" type="image/svg+xml" href="../favicon.svg?v=6065284c" />
+<link rel="shortcut icon" href="../favicon.ico?v=6065284c" />
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png?v=6065284c" />
+<link rel="manifest" href="../site.webmanifest?v=6065284c" />
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
+  font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:none}
+#screen{display:block;background:#000;touch-action:none;image-rendering:auto}
+#hud{position:absolute;left:0;right:0;top:6px;text-align:center;font-size:14px;font-weight:700;
+  text-shadow:0 1px 3px #000;pointer-events:none}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:rgba(5,6,12,.72);backdrop-filter:blur(2px);touch-action:none}
+#overlay.hidden{display:none}
+.panel{width:min(92%,420px);max-height:92%;overflow:auto;background:#151a2b;border:1px solid #2c3554;
+  border-radius:16px;padding:20px 18px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.panel h1{font-size:24px;margin-bottom:8px;letter-spacing:.02em}
+.panel h2{font-size:20px;margin-bottom:8px}
+.panel p{font-size:14px;line-height:1.6;color:#c9d0ea}
+.panel .box{margin:12px 0;padding:10px 12px;background:#0e1220;border-radius:10px;text-align:left}
+.panel .box b{display:block;font-size:12px;color:#8fa0d8;margin-bottom:4px}
+.panel ul{padding-left:1.2em;font-size:13px;line-height:1.6;color:#c9d0ea}
+.panel .score{font-size:40px;font-weight:800;margin:6px 0}
+.panel .best{font-size:13px;color:#8fa0d8}
+.btn{display:inline-block;margin:10px 6px 0;padding:12px 22px;border-radius:999px;border:0;
+  background:#5b7cff;color:#fff;font-size:16px;font-weight:700;cursor:pointer;text-decoration:none}
+.btn.sub{background:#2c3554}
+.blink{animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.35}}
+#pad{display:none;height:190px;flex:none;position:relative;touch-action:none}
+#pad.show{display:block}
+.pbtn{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;
+  background:rgba(120,140,220,.18);border:2px solid rgba(160,180,255,.35);color:#dfe6ff;
+  font-weight:800;font-size:18px;touch-action:none}
+.pbtn.on{background:rgba(120,150,255,.55)}
+.pbtn.dir{border-radius:14px;width:58px;height:58px;font-size:20px}
+.pbtn.act{width:78px;height:78px;font-size:15px;text-align:center;line-height:1.1;padding:4px}
+#stage.vpadOn{align-items:flex-start}
+#vpad{position:absolute;inset:0;touch-action:none}
+#vpad .vbase{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.6);background:rgba(30,40,80,.25);box-shadow:0 0 0 1px rgba(0,0,0,.25);pointer-events:none}
+#vpad .vbase.idle{opacity:.45}
+#vpad .vknob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;
+  background:rgba(255,255,255,.7);box-shadow:0 2px 8px rgba(0,0,0,.4);pointer-events:none}
+#vpad .vbtn{position:absolute;width:82px;height:82px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:rgba(30,40,80,.32);border:2px solid rgba(255,255,255,.65);color:#fff;font-weight:800;font-size:15px;line-height:1.1;
+  text-align:center;padding:4px;text-shadow:0 1px 3px #000;box-shadow:0 0 0 1px rgba(0,0,0,.25);pointer-events:none}
+#vpad .vbtn.b1{right:18px;bottom:28px}
+#vpad .vbtn.b2{right:112px;bottom:78px;width:70px;height:70px;font-size:14px}
+#vpad .vbtn.on{background:rgba(255,255,255,.5);color:#123}
+.panel .guide{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:4px 0 6px}
+.panel .gi{display:flex;flex-direction:column;align-items:center;font-size:12px;color:#dfe6ff;max-width:170px}
+.panel .gi span{margin-top:2px;text-align:center;line-height:1.35}
+#topbar{flex:none;height:38px;display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:0 8px}
+#topbar a,#topbar button{background:rgba(20,24,40,.7);border:1px solid #2c3554;color:#cfd7f5;font-size:13px;
+  padding:6px 10px;border-radius:999px;text-decoration:none;cursor:pointer}
+</style>
+
+</head>
+<body>
+<div id="app">
+<div id="topbar">
+    <button id="muteBtn" type="button" aria-label="音のオン・オフ">🔊</button>
+    <button id="pauseBtn" type="button" aria-label="一時停止">⏸</button>
+    <a href="../index.html">一覧</a>
+  </div>
+  <div id="stage">
+    <canvas id="screen"></canvas>
+    <div id="hud"></div>
+    <div id="overlay"></div>
+  </div>
+  <div id="pad"></div>
+</div>
+<script type="application/json" id="meta">{"id": "20261209-211813-local-llm-blackwell", "title": "ゼリー・ボウリング・ゲート（修正版）", "summary": "色ごとに跳ね返す壁を操り、障害物に阻まれたゼリーボールを転がしてピンを倒すスポーツ会場パズル。", "rules": ["画面右から左へ流れてくるゼリーボール（赤・青・黄）を、ドラッグで上下にずらしてコースを修正する。", "ボールと同じ色の壁だけを跳ね返す『色フィルター』が設置されている。違う色はすり抜ける。", "画面上部のゲートにボールを通過させると、同じ色の壁の色が入れ替わり、次のボールの進路が大きく変わる。", "ボールは左端のゼリーピンゾーンへ進み、到達すればピンを倒して得点になる。", "ボールが壁に跳ね返され、上下の壁（アウトオブバウンズ）に接触するとミス。3回ミスるとゲームオーバー。"], "controls": {"スマホ": "指を画面に置いたまま上下にドラッグして、ボールの縦位置を移動させる。", "PC": "マウスでドラッグ、または矢印キー（↑↓）でボールを縦に移動させる。"}, "cfg": {"mode": "2d", "w": 640, "h": 360, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script >
+"use strict";
+// ============================================================
+// ミニゲーム共通ランタイム（入力・画面サイズ・音・タイトル/結果画面）
+// ゲーム側は `const Game = { init(api), update(dt), draw(ctx) }` を定義するだけ。
+// ============================================================
+const META = JSON.parse(document.getElementById("meta").textContent);
+const CFG = META.cfg;                       // { mode:'2d'|'3d', w, h, scheme, buttons:[{key,label}] }
+// 画面まわりの設定（無い＝以前に作ったゲームなので、以前と同じ動き）
+const UI = Object.assign({ pad: "classic", guide: false, bg: "dark" }, META.ui || {});
+const IS_TOUCH = (window.matchMedia && matchMedia("(pointer: coarse)").matches) || ("ontouchstart" in window);
+const __G = (window.__GAME__ = { state: "boot", frame: 0, score: 0, errors: [], startedAt: 0, endedAt: 0, plays: 0 });
+window.addEventListener("error", (e) => __G.errors.push(String(e.message || e)));
+window.addEventListener("unhandledrejection", (e) => __G.errors.push(String(e.reason)));
+
+const $ = (id) => document.getElementById(id);
+const stage = $("stage"), canvas = $("screen"), overlay = $("overlay"), hudEl = $("hud"), padEl = $("pad");
+
+// ---------------- ユーティリティ ----------------
+const U = {
+  rand: (a = 0, b = 1) => a + Math.random() * (b - a),
+  randInt: (a, b) => Math.floor(a + Math.random() * (b - a + 1)),
+  choice: (arr) => arr[Math.floor(Math.random() * arr.length)],
+  clamp: (v, a, b) => (v < a ? a : v > b ? b : v),
+  lerp: (a, b, t) => a + (b - a) * t,
+  dist: (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1),
+  angle: (x1, y1, x2, y2) => Math.atan2(y2 - y1, x2 - x1),
+  rectHit: (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y,
+  circleHit: (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < (a.r + b.r) ** 2,
+  hsl: (h, s = 80, l = 60, a = 1) => `hsla(${h},${s}%,${l}%,${a})`,
+};
+
+// ---------------- 入力 ----------------
+// 押しっぱなし: left/right/up/down/a/b   押した瞬間: leftPressed ... aPressed/bPressed
+// pointer: {x,y,nx,ny,down,pressed,released,dx,dy}  (x,y はゲーム座標, nx,ny は -1..1)
+// swipe: 'left'|'right'|'up'|'down'|null （このフレームでスワイプがあった時だけ）
+// tap: このフレームで短いタップ/クリックがあったら true（pointer.x,y がその位置）
+const DIRS = ["left", "right", "up", "down"];
+const KEYMAP = {
+  ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
+  ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
+  KeyZ: "a", Space: "a", Enter: "a", KeyJ: "a", KeyX: "b", ShiftLeft: "b", ShiftRight: "b", KeyK: "b",
+};
+const Input = {
+  left: false, right: false, up: false, down: false, a: false, b: false,
+  leftPressed: false, rightPressed: false, upPressed: false, downPressed: false, aPressed: false, bPressed: false,
+  pointer: { x: 0, y: 0, nx: 0, ny: 0, down: false, pressed: false, released: false, dx: 0, dy: 0 },
+  swipe: null, tap: false, stick: { x: 0, y: 0 },
+  _key: {}, _pad: {}, _stick: null, _one: false, _prev: {}, _pulse: {}, _ptrPressed: false, _ptrReleased: false,
+  _dx: 0, _dy: 0, _swipe: null, _tap: false, _ignoreUntilUp: false,
+  _begin() {
+    for (const k of [...DIRS, "a", "b"]) {
+      const held = !!(this._key[k] || this._pad[k] || (k === "a" && this._one));
+      const pulse = !!this._pulse[k];
+      this[k] = held || pulse;
+      this[k + "Pressed"] = (held && !this._prev[k]) || pulse;
+      this._prev[k] = held;
+    }
+    this._pulse = {};
+    // stick: 仮想パッドのスティックの傾き（-1..1）。使っていないときは方向の押しっぱなしから作る
+    if (this._stick) { this.stick.x = this._stick.x; this.stick.y = this._stick.y; }
+    else {
+      let sx = (this.right ? 1 : 0) - (this.left ? 1 : 0), sy = (this.down ? 1 : 0) - (this.up ? 1 : 0);
+      if (sx && sy) { sx *= Math.SQRT1_2; sy *= Math.SQRT1_2; }
+      this.stick.x = sx; this.stick.y = sy;
+    }
+    const p = this.pointer;
+    p.pressed = this._ptrPressed; p.released = this._ptrReleased; p.dx = this._dx; p.dy = this._dy;
+    this.swipe = this._swipe; this.tap = this._tap;
+    this._ptrPressed = this._ptrReleased = false; this._dx = this._dy = 0; this._swipe = null; this._tap = false;
+  },
+  _clear() {
+    this._key = {}; this._pad = {}; this._stick = null; this.stick.x = this.stick.y = 0; this._one = false; this._pulse = {};
+    this._ptrPressed = this._ptrReleased = false; this._dx = this._dy = 0; this._swipe = null; this._tap = false;
+    this.pointer.down = false;
+    for (const k of [...DIRS, "a", "b"]) this._prev[k] = false;
+    this._ignoreUntilUp = true;
+    if (typeof __vpad !== "undefined" && __vpad) __vpad.reset();
+  },
+};
+
+window.addEventListener("keydown", (e) => {
+  if (e.code === "KeyP" || e.code === "Escape") { togglePause(); e.preventDefault(); return; }
+  if (e.code === "KeyM") { Sound.toggle(); return; }
+  const k = KEYMAP[e.code];
+  if (!k) return;
+  e.preventDefault();
+  Sound.unlock();
+  if (__G.state === "title" || __G.state === "over" || __G.state === "clear") {
+    if (k === "a" && !e.repeat && (__G.state === "title" || performance.now() - __G.endedAt > 700)) startGame();
+    return;
+  }
+  if (__G.paused) { if (k === "a" && !e.repeat) togglePause(false); return; }
+  Input._key[k] = true;
+});
+window.addEventListener("keyup", (e) => { const k = KEYMAP[e.code]; if (k) Input._key[k] = false; });
+window.addEventListener("blur", () => { Input._key = {}; });
+
+// ステージ上のポインタ（タッチ・マウス共通）
+let __viewRect = { left: 0, top: 0, width: 1, height: 1 };
+let __ptrStart = null;
+function __toGame(ev) {
+  const r = __viewRect;
+  const u = (ev.clientX - r.left) / r.width, v = (ev.clientY - r.top) / r.height;
+  return { x: u * __G.W, y: v * __G.H, nx: u * 2 - 1, ny: -(v * 2 - 1) };
+}
+let __activePtr = null;
+stage.addEventListener("pointerdown", (ev) => {
+  Sound.unlock();
+  if (__G.state !== "playing" || __G.paused) return;
+  if (__activePtr !== null && __activePtr !== ev.pointerId) return;
+  __activePtr = ev.pointerId;
+  try { stage.setPointerCapture(ev.pointerId); } catch (_) {}
+  Input._ignoreUntilUp = false;
+  const g = __toGame(ev);
+  Object.assign(Input.pointer, g, { down: true });
+  Input._ptrPressed = true;
+  __ptrStart = { x: ev.clientX, y: ev.clientY, t: performance.now(), gx: g.x, gy: g.y };
+  if (CFG.scheme === "ワンボタン") Input._one = true;
+  ev.preventDefault();
+});
+stage.addEventListener("pointermove", (ev) => {
+  if (ev.pointerId !== __activePtr) {
+    if (ev.pointerType === "mouse" && __activePtr === null) Object.assign(Input.pointer, __toGame(ev));
+    return;
+  }
+  const g = __toGame(ev);
+  Input._dx += g.x - Input.pointer.x; Input._dy += g.y - Input.pointer.y;
+  Object.assign(Input.pointer, g);
+});
+function __ptrEnd(ev) {
+  if (ev.pointerId !== __activePtr) return;
+  __activePtr = null;
+  Input.pointer.down = false;
+  Input._ptrReleased = true;
+  Input._one = false;
+  if (__ptrStart) {
+    const dx = ev.clientX - __ptrStart.x, dy = ev.clientY - __ptrStart.y;
+    const d = Math.hypot(dx, dy), dt = performance.now() - __ptrStart.t;
+    if (d > 28 && dt < 600) {
+      const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+      Input._swipe = dir;
+      if (CFG.scheme === "タップ/スワイプ") Input._pulse[dir] = true;
+    } else if (d <= 28 && dt < 500) {
+      Input._tap = true;
+      Input.pointer.x = __ptrStart.gx; Input.pointer.y = __ptrStart.gy;
+    }
+  }
+  __ptrStart = null;
+}
+stage.addEventListener("pointerup", __ptrEnd);
+stage.addEventListener("pointercancel", __ptrEnd);
+stage.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+document.addEventListener("gesturestart", (e) => e.preventDefault());
+document.addEventListener("dblclick", (e) => e.preventDefault());
+
+// 仮想パッド（タッチ端末 かつ 操作=仮想パッド のときだけ表示）
+function __buildPad() {
+  if (!(IS_TOUCH && CFG.scheme === "仮想パッド")) return;
+  if (UI.pad === "floating") return __buildFloatPad();
+  padEl.classList.add("show");
+  const dirs = [["up", "▲", 66, 14], ["left", "◀", 8, 72], ["right", "▶", 124, 72], ["down", "▼", 66, 130]];
+  let html = "";
+  for (const [k, s, x, y] of dirs) html += `<div class="pbtn dir" data-btn="${k}" style="left:${x + 10}px;top:${y - 6}px">${s}</div>`;
+  const btns = (CFG.buttons && CFG.buttons.length ? CFG.buttons : [{ key: "A", label: "A" }]).slice(0, 2);
+  btns.forEach((b, i) => {
+    const right = i === 0 ? 18 : 108, top = i === 0 ? 60 : 92;
+    html += `<div class="pbtn act" data-btn="${b.key.toLowerCase()}" style="right:${right}px;top:${top - 20}px">${b.label || b.key}</div>`;
+  });
+  padEl.innerHTML = html;
+  const owner = {};
+  const refresh = () => {
+    const on = {};
+    for (const id in owner) if (owner[id]) on[owner[id]] = true;
+    Input._pad = on;
+    padEl.querySelectorAll(".pbtn").forEach((el) => el.classList.toggle("on", !!on[el.dataset.btn]));
+  };
+  const hit = (ev) => {
+    const el = document.elementFromPoint(ev.clientX, ev.clientY);
+    return el && el.dataset && el.dataset.btn ? el.dataset.btn : null;
+  };
+  padEl.addEventListener("pointerdown", (ev) => {
+    Sound.unlock(); ev.preventDefault();
+    try { padEl.setPointerCapture(ev.pointerId); } catch (_) {}
+    if (__G.state !== "playing") { if (__G.state !== "boot") startGame(); return; }
+    if (__G.paused) { togglePause(false); return; }
+    owner[ev.pointerId] = hit(ev); refresh();
+  });
+  padEl.addEventListener("pointermove", (ev) => { if (ev.pointerId in owner) { owner[ev.pointerId] = hit(ev); refresh(); } });
+  const up = (ev) => { delete owner[ev.pointerId]; refresh(); };
+  padEl.addEventListener("pointerup", up);
+  padEl.addEventListener("pointercancel", up);
+}
+
+// 新しい仮想パッド：画面に半透明で重ねる。左半分のどこに指を置いてもそこがスティックの中心になり、右側はボタン
+let __vpad = null;
+function __buildFloatPad() {
+  stage.classList.add("vpadOn");
+  const vp = document.createElement("div");
+  vp.id = "vpad";
+  const btns = (CFG.buttons && CFG.buttons.length ? CFG.buttons : [{ key: "A", label: "A" }]).slice(0, 2);
+  vp.innerHTML = `<div class="vzone"></div><div class="vbase idle"><div class="vknob"></div></div>` +
+    btns.map((b, i) => `<div class="vbtn ${i ? "b2" : "b1"}" data-btn="${esc(b.key.toLowerCase())}">${esc(b.label || b.key)}</div>`).join("");
+  stage.insertBefore(vp, overlay);
+  const base = vp.querySelector(".vbase"), knob = vp.querySelector(".vknob");
+  const R = 48, DEAD = 0.3;
+  const st = { id: null, bx: 0, by: 0 }, owner = {};
+  const home = () => {
+    const r = vp.getBoundingClientRect();
+    return { x: Math.min(110, r.width * 0.25), y: r.height - Math.min(120, r.height * 0.2) };
+  };
+  const place = (bx, by, kx, ky) => {
+    base.style.left = bx + "px"; base.style.top = by + "px";
+    knob.style.transform = `translate(${kx}px,${ky}px)`;
+  };
+  const rest = () => { const h = home(); place(h.x, h.y, 0, 0); base.classList.add("idle"); };
+  const refresh = () => {
+    const on = {};
+    const sx = Input._stick ? Input._stick.x : 0, sy = Input._stick ? Input._stick.y : 0;
+    if (sx < -DEAD) on.left = true;
+    if (sx > DEAD) on.right = true;
+    if (sy < -DEAD) on.up = true;
+    if (sy > DEAD) on.down = true;
+    for (const id in owner) if (owner[id]) on[owner[id]] = true;
+    Input._pad = on;
+    vp.querySelectorAll(".vbtn").forEach((el) => el.classList.toggle("on", !!on[el.dataset.btn]));
+  };
+  // 右側に触れたら、いちばん近いボタン（多少ずれても押せる）
+  const nearest = (cx, cy) => {
+    let best = null, bd = 1e9;
+    vp.querySelectorAll(".vbtn").forEach((el) => {
+      const r = el.getBoundingClientRect(), d = Math.hypot(cx - (r.left + r.width / 2), cy - (r.top + r.height / 2));
+      if (d < bd) { bd = d; best = el.dataset.btn; }
+    });
+    return best;
+  };
+  const local = (ev) => { const r = vp.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top, w: r.width }; };
+  const moveStick = (x, y) => {
+    let dx = x - st.bx, dy = y - st.by;
+    const len = Math.hypot(dx, dy);
+    if (len > R) { st.bx += dx / len * (len - R); st.by += dy / len * (len - R); dx = x - st.bx; dy = y - st.by; }  // 中心が指についてくる
+    Input._stick = { x: U.clamp(dx / R, -1, 1), y: U.clamp(dy / R, -1, 1) };
+    place(st.bx, st.by, dx, dy);
+  };
+  vp.addEventListener("pointerdown", (ev) => {
+    Sound.unlock(); ev.preventDefault();
+    ev.stopPropagation();   // 下のゲーム画面に指を取られないように
+    if (__G.state !== "playing" || __G.paused) return;
+    try { vp.setPointerCapture(ev.pointerId); } catch (_) {}
+    const p = local(ev);
+    if (p.x < p.w * 0.5 && st.id === null) {
+      st.id = ev.pointerId; st.bx = p.x; st.by = p.y;
+      base.classList.remove("idle");
+      Input._stick = { x: 0, y: 0 };
+      place(p.x, p.y, 0, 0);
+    } else if (p.x >= p.w * 0.5) {
+      owner[ev.pointerId] = nearest(ev.clientX, ev.clientY);
+      if (owner[ev.pointerId]) Input._pulse[owner[ev.pointerId]] = true;   // ごく短いタップでも押したことにする
+    }
+    refresh();
+  });
+  vp.addEventListener("pointermove", (ev) => {
+    if (ev.pointerId === st.id) { const p = local(ev); moveStick(p.x, p.y); refresh(); }
+    else if (ev.pointerId in owner) { owner[ev.pointerId] = nearest(ev.clientX, ev.clientY); refresh(); }
+  });
+  const up = (ev) => {
+    if (ev.pointerId === st.id) { st.id = null; Input._stick = null; rest(); }
+    delete owner[ev.pointerId];
+    refresh();
+  };
+  vp.addEventListener("pointerup", up);
+  vp.addEventListener("pointercancel", up);
+  window.addEventListener("resize", () => setTimeout(() => { if (st.id === null) rest(); }, 60));
+  __vpad = { vp, home, reset: () => { st.id = null; for (const k in owner) delete owner[k]; rest(); refresh(); } };
+  rest();
+}
+// 自動テスト用：仮想パッドの各方向・ボタンを押すときの、指を置く位置（x, y）とずらす先（mx, my）
+__G.padPoints = function () {
+  const pt = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  if (__vpad) {
+    const r = __vpad.vp.getBoundingClientRect(), h = __vpad.home(), x = r.left + h.x, y = r.top + h.y, d = 40;
+    const out = [["left", -d, 0], ["right", d, 0], ["up", 0, -d], ["down", 0, d]].map(([k, dx, dy]) => ({ k, x, y, mx: x + dx, my: y + dy }));
+    __vpad.vp.querySelectorAll(".vbtn").forEach((el) => { const p = pt(el); out.push({ k: el.dataset.btn, x: p.x, y: p.y, mx: p.x, my: p.y }); });
+    return out;
+  }
+  return [...document.querySelectorAll("#pad .pbtn")].map((el) => { const p = pt(el); return { k: el.dataset.btn, x: p.x, y: p.y, mx: p.x, my: p.y }; });
+};
+
+// ---------------- 音（Web Audio で合成。外部ファイル不要） ----------------
+const Sound = {
+  ctx: null, muted: false,
+  unlock() {
+    if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return; }
+    try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { this.ctx = null; }
+  },
+  toggle() {
+    this.muted = !this.muted;
+    $("muteBtn").textContent = this.muted ? "🔇" : "🔊";
+    try { localStorage.setItem("mgf:mute", this.muted ? "1" : "0"); } catch (_) {}
+  },
+  // tone(周波数Hz, 長さ秒, 波形, 音量0-1, 終わりの周波数)
+  tone(freq = 440, dur = 0.1, type = "square", vol = 0.15, slideTo = null) {
+    if (!this.ctx || this.muted) return;
+    try {
+      const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+    } catch (_) {}
+  },
+  noise(dur = 0.2, vol = 0.2) {
+    if (!this.ctx || this.muted) return;
+    try {
+      const n = Math.floor(this.ctx.sampleRate * dur), buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
+      const d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); g.gain.value = vol;
+      s.buffer = buf; s.connect(g).connect(this.ctx.destination); s.start();
+    } catch (_) {}
+  },
+  // 用意済みの効果音: shot hit explode jump coin powerup hurt select clear over
+  play(name) {
+    const P = {
+      shot: () => this.tone(880, 0.07, "square", 0.08, 440),
+      hit: () => this.tone(220, 0.08, "square", 0.12, 110),
+      explode: () => this.noise(0.35, 0.25),
+      jump: () => this.tone(300, 0.15, "triangle", 0.18, 700),
+      coin: () => { this.tone(988, 0.06, "square", 0.1); setTimeout(() => this.tone(1319, 0.12, "square", 0.1), 60); },
+      powerup: () => this.tone(400, 0.3, "triangle", 0.18, 1200),
+      hurt: () => this.tone(200, 0.25, "sawtooth", 0.15, 60),
+      select: () => this.tone(660, 0.05, "square", 0.08),
+      clear: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.tone(f, 0.18, "triangle", 0.18), i * 110)),
+      over: () => [392, 330, 262].forEach((f, i) => setTimeout(() => this.tone(f, 0.25, "triangle", 0.18), i * 180)),
+    };
+    (P[name] || P.select)();
+  },
+};
+try { if (localStorage.getItem("mgf:mute") === "1") Sound.toggle(); } catch (_) {}
+
+// ---------------- 画面サイズ ----------------
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+let ctx2d = null, R3 = null;
+function __layout() {
+  const sw = stage.clientWidth, sh = stage.clientHeight;
+  if (CFG.mode === "3d") {
+    const ar = CFG.w / CFG.h;
+    let w = sw, h = sw / ar;
+    if (h > sh) { h = sh; w = sh * ar; }
+    canvas.style.width = w + "px"; canvas.style.height = h + "px";
+    __G.W = CFG.w; __G.H = CFG.h;
+    if (R3) { R3.renderer.setSize(w, h, false); if (api.camera && api.camera.isPerspectiveCamera) { api.camera.aspect = ar; api.camera.updateProjectionMatrix(); } }
+  } else {
+    const s = Math.min(sw / CFG.w, sh / CFG.h);
+    canvas.style.width = CFG.w * s + "px"; canvas.style.height = CFG.h * s + "px";
+    canvas.width = Math.round(CFG.w * s * DPR); canvas.height = Math.round(CFG.h * s * DPR);
+    __G.W = CFG.w; __G.H = CFG.h;
+    if (ctx2d) { ctx2d.setTransform(canvas.width / CFG.w, 0, 0, canvas.height / CFG.h, 0, 0); ctx2d.imageSmoothingEnabled = true; }
+  }
+  __viewRect = canvas.getBoundingClientRect();
+}
+window.addEventListener("resize", () => setTimeout(__layout, 50));
+window.addEventListener("orientationchange", () => setTimeout(__layout, 200));
+
+// ---------------- ゲームに渡す api ----------------
+const api = {
+  W: CFG.w, H: CFG.h, input: Input, sound: Sound, util: U, isTouch: IS_TOUCH,
+  ctx: null,                               // 2D: CanvasRenderingContext2D
+  THREE: null, scene: null, camera: null, renderer: null,   // 3D のみ
+  time: 0,                                 // プレイ開始からの秒数
+  get score() { return __G.score; },
+  setScore(n) { __G.score = Math.floor(n) || 0; },
+  addScore(n) { __G.score = Math.floor(__G.score + n) || 0; },
+  gameOver() { __endGame("over"); },
+  clear() { __endGame("clear"); },
+  hud(text) { hudEl.textContent = text == null ? "" : String(text); },
+};
+
+// ---------------- 画面（タイトル / 結果 / 一時停止） ----------------
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function __best() { try { return +localStorage.getItem("mgf:best:" + META.id) || 0; } catch (_) { return 0; } }
+function __saveBest(s) { try { if (s > __best()) localStorage.setItem("mgf:best:" + META.id, s); } catch (_) {} }
+const START_HINT = IS_TOUCH ? "画面をタップしてスタート" : "クリック / スペースキーでスタート";
+
+// タイトル画面の、図つきの操作案内（操作タイプごと）
+const __FINGER = `<circle cx="0" cy="0" r="9" fill="#ffd27a" stroke="#7a5200" stroke-width="2"/>`;
+function __guideHtml() {
+  const sc = CFG.scheme, svg = (body) => `<svg viewBox="0 0 120 70" width="120" height="70" aria-hidden="true">${body}</svg>`;
+  const scr = `<rect x="3" y="3" width="114" height="64" rx="8" fill="#1d2440" stroke="#4a5785" stroke-width="2"/>`;
+  let items = [];
+  if (!IS_TOUCH) {
+    const key = (x, y, t, w = 22) => `<rect x="${x}" y="${y}" width="${w}" height="20" rx="4" fill="#26304f" stroke="#8fa0d8"/><text x="${x + w / 2}" y="${y + 14}" font-size="11" fill="#eef" text-anchor="middle">${t}</text>`;
+    if (sc === "ワンボタン") items = [[svg(key(30, 25, "スペース", 60)), "スペース / クリック"]];
+    else if (sc === "ドラッグ") items = [[svg(scr + `<path d="M30 50 C50 20 70 50 90 22" stroke="#9fd" stroke-width="3" fill="none" stroke-dasharray="5 4"/>` + `<g transform="translate(90 22)">${__FINGER}</g>`), "押したまま動かす（ドラッグ）"], [svg(key(49, 8, "▲") + key(25, 32, "◀") + key(49, 32, "▼") + key(73, 32, "▶")), "矢印キーでも動く"]];
+    else if (sc === "タップ/スワイプ") items = [[svg(key(49, 8, "▲") + key(25, 32, "◀") + key(49, 32, "▼") + key(73, 32, "▶")), "矢印キー＝払う方向"], [svg(scr + `<g transform="translate(60 35)">${__FINGER}</g>`), "クリック＝タップ"]];
+    else items = [[svg(key(26, 8, "▲") + key(2, 32, "◀") + key(26, 32, "▼") + key(50, 32, "▶") + key(86, 14, "Z") + key(86, 40, "X")), "矢印キーで移動・Z / X でボタン"]];
+  } else if (sc === "ワンボタン") {
+    items = [[svg(scr + `<circle cx="60" cy="35" r="16" fill="none" stroke="#9fd" stroke-width="2"><animate attributeName="r" values="10;22;10" dur="1.2s" repeatCount="indefinite"/></circle><g transform="translate(60 35)">${__FINGER}</g>`), "画面のどこでも タップ／長押し"]];
+  } else if (sc === "ドラッグ") {
+    items = [[svg(scr + `<path d="M25 52 C45 18 75 54 95 22" stroke="#9fd" stroke-width="3" fill="none" stroke-dasharray="5 4"/><g>${__FINGER}<animateMotion dur="2s" repeatCount="indefinite" path="M25 52 C45 18 75 54 95 22"/></g>`), "指を置いたまま 動かす（ドラッグ）"]];
+  } else if (sc === "タップ/スワイプ") {
+    items = [[svg(scr + `<circle cx="60" cy="35" r="14" fill="none" stroke="#9fd" stroke-width="2"/><g transform="translate(60 35)">${__FINGER}</g>`), "タップ＝軽く触る"],
+             [svg(scr + `<path d="M28 35 H88" stroke="#9fd" stroke-width="4"/><path d="M86 28 L99 35 L86 42 z" fill="#9fd"/><g>${__FINGER}<animateMotion dur="1.1s" repeatCount="indefinite" keyTimes="0;0.4;1" keyPoints="0;1;1" path="M24 35 H68"/></g>`), "スワイプ＝さっと払う（1回で1回動く）"]];
+  } else {
+    const fl = UI.pad === "floating";
+    items = [[svg(scr + (fl ? `<line x1="60" y1="4" x2="60" y2="66" stroke="#4a5785" stroke-dasharray="3 3"/><circle cx="32" cy="38" r="16" fill="none" stroke="#9fd" stroke-width="2"/><g transform="translate(40 34)">${__FINGER}</g><circle cx="94" cy="46" r="11" fill="#2b3a70" stroke="#cfe" stroke-width="2"/><text x="94" y="50" font-size="10" fill="#fff" text-anchor="middle">A</text>`
+      : `<text x="30" y="44" font-size="22" fill="#9fd" text-anchor="middle">✚</text><circle cx="90" cy="38" r="11" fill="#2b3a70" stroke="#cfe" stroke-width="2"/><text x="90" y="42" font-size="10" fill="#fff" text-anchor="middle">A</text>`)),
+      fl ? "左半分を指でなぞって移動・右下のボタン" : "下の十字キーで移動・右のボタン"]];
+  }
+  return `<div class="guide">${items.map(([g, t]) => `<div class="gi">${g}<span>${esc(t)}</span></div>`).join("")}</div>`;
+}
+function __showTitle() {
+  const ctl = (META.controls || {})[IS_TOUCH ? "スマホ" : "PC"] || "";
+  const rules = (META.rules || []).map((r) => `<li>${esc(r)}</li>`).join("");
+  overlay.innerHTML = `<div class="panel">
+    <h1>${esc(META.title)}</h1><p>${esc(META.summary)}</p>
+    <div class="box"><b>ルール</b><ul>${rules}</ul></div>
+    <div class="box"><b>操作（${IS_TOUCH ? "スマホ" : "PC"}）</b>${UI.guide ? __guideHtml() : ""}<p>${esc(ctl)}</p></div>
+    ${__best() ? `<p class="best">ベスト: ${__best()}</p>` : ""}
+    <p class="blink" style="margin-top:10px;font-weight:700">${START_HINT}</p></div>`;
+  overlay.classList.remove("hidden");
+  __G.state = "title";
+}
+function __showResult(kind) {
+  const best = __best();
+  overlay.innerHTML = `<div class="panel">
+    <h2>${kind === "clear" ? "クリア！" : "ゲームオーバー"}</h2>
+    <div class="score">${__G.score}</div>
+    <p class="best">ベスト: ${best}</p>
+    <div><button class="btn" id="retryBtn" type="button">もう一度</button>
+    <a class="btn sub" href="../index.html">一覧へ</a></div></div>`;
+  overlay.classList.remove("hidden");
+  $("retryBtn").addEventListener("click", (e) => { e.stopPropagation(); startGame(); });
+}
+overlay.addEventListener("pointerup", (ev) => {
+  if (ev.target.closest && ev.target.closest("a,button")) return;
+  Sound.unlock();
+  if (__G.state === "title") startGame();
+  else if (__G.paused) togglePause(false);
+});
+
+function togglePause(force) {
+  if (__G.state !== "playing") return;
+  const p = typeof force === "boolean" ? force : !__G.paused;
+  __G.paused = p;
+  if (p) {
+    overlay.innerHTML = `<div class="panel"><h2>一時停止中</h2><p class="blink">${IS_TOUCH ? "タップで再開" : "クリック / スペースで再開"}</p></div>`;
+    overlay.classList.remove("hidden");
+    Input._clear();
+  } else {
+    overlay.classList.add("hidden");
+    __last = performance.now();
+  }
+}
+$("pauseBtn").addEventListener("click", (e) => { e.stopPropagation(); togglePause(); });
+$("muteBtn").addEventListener("click", (e) => { e.stopPropagation(); Sound.unlock(); Sound.toggle(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) togglePause(true); });
+
+// ---------------- 進行 ----------------
+let GAME = null, __last = 0;
+function __fail(where, e) {
+  console.error(e);
+  __G.errors.push(`${where}: ${e && e.message ? e.message : e}`);
+  __G.state = "error";
+  overlay.innerHTML = `<div class="panel"><h2>エラーが発生しました</h2><p>${esc(e && e.message ? e.message : e)}</p></div>`;
+  overlay.classList.remove("hidden");
+}
+function __init3D() {
+  if (R3) return;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(DPR);
+  R3 = { renderer };
+  api.THREE = THREE; api.renderer = renderer;
+}
+function startGame() {
+  if (!GAME) return;
+  Input._clear();
+  __G.score = 0; __G.frame = 0; __G.paused = false; __G.plays++;
+  api.time = 0; api.hud("");
+  if (CFG.mode === "3d") {
+    api.scene = new THREE.Scene();
+    api.camera = new THREE.PerspectiveCamera(60, CFG.w / CFG.h, 0.1, 1000);
+    // 3D の位置を、画面上の位置（論理解像度の座標。右と下が＋）にする（v26。debug() で自機の位置を返すのに使う）
+    api.toScreen = function (p) {
+      const v = new THREE.Vector3();
+      if (p && p.isObject3D) p.getWorldPosition(v); else v.set((p && p.x) || 0, (p && p.y) || 0, (p && p.z) || 0);
+      v.project(api.camera);
+      return { x: (v.x + 1) / 2 * CFG.w, y: (1 - v.y) / 2 * CFG.h };
+    };
+    api.camera.position.set(0, 5, 10); api.camera.lookAt(0, 0, 0);
+  }
+  try { GAME.init(api); } catch (e) { return __fail("init", e); }
+  __layout();
+  overlay.classList.add("hidden");
+  __G.state = "playing"; __G.startedAt = performance.now();
+  __last = performance.now();
+}
+function __endGame(kind) {
+  if (__G.state !== "playing") return;
+  __G.state = kind; __G.endedAt = performance.now();
+  __saveBest(__G.score);
+  Sound.play(kind === "clear" ? "clear" : "over");
+  setTimeout(() => __showResult(kind), 500);
+}
+function __frame(now) {
+  requestAnimationFrame(__frame);
+  if (__G.state !== "playing" || __G.paused) {
+    if (CFG.mode === "3d" && R3 && api.scene && api.camera && !__G.noDraw) R3.renderer.render(api.scene, api.camera);
+    return;
+  }
+  const dt = Math.min(0.05, Math.max(0, (now - __last) / 1000));
+  __last = now;
+  api.time += dt;
+  try {
+    Input._begin();
+    GAME.update(dt);
+    if (__G.state === "error") return;
+    if (__G.noDraw) { /* 自動テストで長い時間を早送りするときは描画を省く */ }
+    else if (CFG.mode === "3d") R3.renderer.render(api.scene, api.camera);
+    else if (GAME.draw) { ctx2d.save(); GAME.draw(ctx2d); ctx2d.restore(); }
+    __G.frame++;
+    if (!Number.isFinite(__G.score)) throw new Error("score が数値ではありません");
+  } catch (e) { __fail("update/draw", e); }
+}
+// 自動テスト用：ゲーム内の経過時間（api.time）を進める。時間で出てくるボスや終盤の展開を、すぐ確かめるため。
+// adjust（{"t": 30, "state.timeLeft": -30} など）で、ゲームが自分で数えている時計も一緒に進められる
+__G.warp = function (sec, adjust) {
+  if (__G.state !== "playing") return null;
+  api.time += Math.max(0, +sec || 0);
+  for (const path in adjust || {}) {
+    const [a, b] = path.split(".");
+    const o = b ? GAME[a] : GAME, key = b || a;
+    if (o && typeof o[key] === "number") o[key] += +adjust[path] || 0;
+  }
+  return api.time;
+};
+// 自動テスト用：Game の数値の項目（1 段下のふつうのオブジェクトの中も）を集める。自分で数えている時計を見つけるため
+__G.clockFields = function () {
+  const out = { __time: api.time };
+  if (!GAME) return out;
+  for (const k of Object.keys(GAME).slice(0, 200)) {
+    const v = GAME[k];
+    if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
+    else if (v && typeof v === "object" && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype && v !== api) {
+      for (const k2 of Object.keys(v).slice(0, 40)) {
+        const v2 = v[k2];
+        if (typeof v2 === "number" && Number.isFinite(v2)) out[k + "." + k2] = v2;
+      }
+    }
+  }
+  return out;
+};
+// 自動テスト用：ゲームが自分の様子を返す debug()（v26。書かれていなければ null）。自機の位置・敵の数などを確かめるのに使う
+__G.debug = function () {
+  if (!GAME || typeof GAME.debug !== "function") return null;
+  try {
+    const d = GAME.debug();
+    return d && typeof d === "object" ? JSON.parse(JSON.stringify(d)) : { error: "debug() がオブジェクトを返さない" };
+  } catch (e) { return { error: String(e && e.message ? e.message : e) }; }
+};
+// 自動テスト用：ゲームの状態（Game の変数）を短い文字列に要約する。操作したときとしないときの違いを比べるのに使う
+__G.peek = function () {
+  const seen = new WeakSet(); let n = 0;
+  const walk = (v, d) => {
+    if (++n > 5000 || v === null || v === undefined) return null;
+    const t = typeof v;
+    if (t === "number") return Number.isFinite(v) ? Math.round(v * 1000) / 1000 : String(v);
+    if (t === "string") return v.length > 60 ? v.slice(0, 60) : v;
+    if (t === "boolean") return v;
+    if (t !== "object" || d > 4 || seen.has(v)) return null;
+    seen.add(v);
+    if (v === api || v === Input || v === Sound || v === U || (typeof Node !== "undefined" && v instanceof Node) || ArrayBuffer.isView(v)) return null;
+    if (v.isObject3D) return [walk(v.position, d + 1), walk(v.rotation && { x: v.rotation.x, y: v.rotation.y, z: v.rotation.z }, d + 1), v.visible, v.children ? v.children.length : 0];
+    if (v.isVector2 || v.isVector3) return [v.x, v.y, v.z].map((x) => walk(x, d + 1));
+    if (Array.isArray(v)) return [v.length].concat(v.slice(0, 40).map((x) => walk(x, d + 1)));
+    if (v instanceof Map || v instanceof Set) return [v.size];
+    const o = {};
+    for (const k of Object.keys(v).slice(0, 60)) o[k] = walk(v[k], d + 1);
+    return o;
+  };
+  let s;
+  try { s = JSON.stringify(walk(GAME, 0)); } catch (_) { s = ""; }
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(16) + ":" + s.length;
+};
+function __boot(game) {
+  GAME = game;
+  if (!GAME || typeof GAME.init !== "function" || typeof GAME.update !== "function") {
+    return __fail("boot", new Error("Game オブジェクト（init / update）が定義されていません"));
+  }
+  try {
+    if (CFG.mode === "3d") { __init3D(); }
+    else { ctx2d = canvas.getContext("2d"); api.ctx = ctx2d; }
+  } catch (e) { return __fail("boot", e); }
+  __buildPad();
+  __layout();
+  if (UI.bg === "light") canvas.style.background = "#dfe8f3";
+  if (CFG.mode !== "3d") { ctx2d.fillStyle = UI.bg === "light" ? "#dfe8f3" : "#000"; ctx2d.fillRect(0, 0, CFG.w, CFG.h); }
+  __showTitle();
+  requestAnimationFrame(__frame);
+}
+
+// ===== ここからゲーム固有のコード =====
+const Game = {
+  init(api) {
+    this.api = api;
+    const U = api.util;
+    this.W = api.W; this.H = api.H;
+    this.C = {
+      cols: [
+        { main: '#ff4466', light: '#ff8899', dark: '#cc2244', name: 'strawberry' },
+        { main: '#4488ff', light: '#88bbff', dark: '#2255cc', name: 'blue' },
+        { main: '#ffcc22', light: '#ffee88', dark: '#cc9900', name: 'lemon' }
+      ],
+      gold: '#ffd700', warn: '#ff5577', hud: '#fff8e0'
+    };
+    this.phase = 'play';
+    this.balls = [];
+    this.walls = [];
+    this.gates = [];
+    this.pins = [];
+    this.particles = [];
+    this.popups = [];
+    this.rings = [];
+    this.misses = 0;
+    this.streak = 0;
+    this.score = 0;
+    this.totalCleared = 0;
+    this.spawnTimer = 1.0;
+    this.spawnInterval = 2.8;
+    this.difficulty = 0;
+    this.invincibleTimer = 3.0;
+    this.gateCooldown = 0;
+    this.ballSpeed = 160;
+    this.shake = 0;
+    this.hurtFlash = 0;
+    this.glowPulse = 0;
+    this.wallCount = 2;
+    this.lastWallAdd = 0;
+    this.timeLimit = 180;
+    this.nextBallColor = U.randInt(0, 2);
+    this.shiftFlash = 0;
+    this.shiftFromColor = 0;
+    this.shiftToColor = 0;
+    this.api.setScore(0);
+    this.setupPins();
+    this.setupWalls();
+    this.setupGates();
+  },
+
+  setupPins() {
+    this.pins = [];
+    const n = 7;
+    const topY = 55;
+    const botY = this.H - 55;
+    for (let i = 0; i < n; i++) {
+      this.pins.push({
+        x: 24 + (i % 2) * 14,
+        y: topY + (botY - topY) * (i / (n - 1)),
+        r: 9,
+        alive: true,
+        hitAnim: 0,
+        respawnTimer: 0
+      });
+    }
+  },
+
+  setupWalls() {
+    this.walls = [];
+    this.wallCount = 2;
+    for (let i = 0; i < this.wallCount; i++) {
+      this.addWall(i);
+    }
+  },
+
+  addWall(idx) {
+    const U = this.api.util;
+    const wallH = U.rand(55, 110);
+    const wallW = 14;
+    const x = U.rand(160, 500);
+    let y;
+    if (idx === 0 || this.walls.length === 0) {
+      y = U.rand(this.H * 0.3, this.H * 0.55);
+    } else {
+      y = U.rand(45, this.H - 45 - wallH);
+    }
+    y = U.clamp(y, 45, this.H - 45 - wallH);
+    const color = U.randInt(0, 2);
+    this.walls.push({ x, y, w: wallW, h: wallH, color, flash: 0, id: idx });
+  },
+
+  setupGates() {
+    this.gates = [];
+    this.gates.push({ x: 160, y: 34, w: 110, h: 22, triggered: false, glow: 0, cooldown: 0 });
+    this.gates.push({ x: 380, y: 34, w: 110, h: 22, triggered: false, glow: 0, cooldown: 0 });
+  },
+
+  spawnBall() {
+    const U = this.api.util;
+    const color = this.nextBallColor;
+    this.nextBallColor = U.randInt(0, 2);
+    const y = U.rand(70, this.H - 70);
+    this.balls.push({
+      x: this.W + 30,
+      y: y,
+      vy: 0,
+      color: color,
+      r: 13,
+      active: true,
+      bounced: false,
+      trail: [],
+      passedWalls: []
+    });
+  },
+
+  circleRect(cx, cy, cr, rx, ry, rw, rh) {
+    const nx = this.api.util.clamp(cx, rx, rx + rw);
+    const ny = this.api.util.clamp(cy, ry, ry + rh);
+    const dx = cx - nx;
+    const dy = cy - ny;
+    return (dx * dx + dy * dy) <= (cr * cr);
+  },
+
+  burst(x, y, col, n, spd, life) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = spd * (0.3 + Math.random() * 0.7);
+      this.particles.push({
+        x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        life: life * (0.5 + Math.random() * 0.5), max: life,
+        r: 1.5 + Math.random() * 2.5, col
+      });
+    }
+    if (this.particles.length > 200) this.particles.splice(0, this.particles.length - 200);
+  },
+
+  ring(x, y, col, life, w) {
+    this.rings.push({ x, y, r: 8, vr: 200, col, life, max: life, w: w || 2 });
+  },
+
+  popup(x, y, txt, col, big) {
+    this.popups.push({ x, y, txt, col, life: 1.2, max: 1.2, big: !!big });
+    if (this.popups.length > 10) this.popups.shift();
+  },
+
+  shiftColors(ballColor) {
+    let shifted = 0;
+    for (let w of this.walls) {
+      if (w.color === ballColor) {
+        w.color = (w.color + 1) % 3;
+        w.flash = 1;
+        shifted++;
+      }
+    }
+    if (shifted > 0) {
+      this.api.sound.play('powerup');
+      this.api.sound.tone(660, 0.15, 'sine', 0.12, 990);
+      this.glowPulse = 1;
+      this.shiftFlash = 1;
+      this.shiftFromColor = ballColor;
+      this.shiftToColor = (ballColor + 1) % 3;
+    }
+  },
+
+  missBall(ball) {
+    if (this.invincibleTimer > 0 || this.phase !== 'play') return;
+    this.misses++;
+    this.streak = 0;
+    this.hurtFlash = 1;
+    this.shake = Math.max(this.shake, 10);
+    this.api.sound.play('hurt');
+    this.api.sound.tone(200, 0.2, 'sawtooth', 0.12, 80);
+    this.burst(ball.x, ball.y, this.C.warn, 18, 220, 0.6);
+    this.ring(ball.x, ball.y, 'rgba(255,85,119,0.8)', 0.5, 3);
+    this.popup(ball.x, ball.y - 30, 'MISS!', this.C.warn, true);
+    ball.active = false;
+    if (this.misses >= 3) {
+      this.phase = 'done';
+      this.api.sound.play('over');
+      this.burst(this.W / 2, this.H / 2, this.C.warn, 35, 300, 0.9);
+      this.api.gameOver();
+    }
+  },
+
+  hitPin(ball, pin) {
+    pin.alive = false;
+    pin.hitAnim = 1;
+    pin.respawnTimer = 3.0;
+    this.streak++;
+    const pts = this.streak * 100;
+    this.score += pts;
+    this.totalCleared++;
+    this.api.setScore(this.score);
+    this.api.sound.play('coin');
+    this.api.sound.tone(880 + this.streak * 110, 0.12, 'sine', 0.1, 1320);
+    this.burst(pin.x, pin.y, this.C.cols[ball.color].light, 14, 180, 0.5);
+    this.ring(pin.x, pin.y, 'rgba(255,215,0,0.8)', 0.4, 2);
+    this.popup(pin.x + 25, pin.y - 20, '+' + pts, this.C.gold, this.streak > 3);
+    if (this.totalCleared >= 20) {
+      this.phase = 'done';
+      this.api.sound.play('clear');
+      this.burst(this.W / 2, this.H / 2, this.C.gold, 45, 320, 1.0);
+      this.api.clear();
+    }
+  },
+
+  endByTime() {
+    if (this.phase !== 'play') return;
+    this.phase = 'done';
+    this.api.sound.play('over');
+    this.burst(this.W / 2, this.H / 2, this.C.warn, 25, 250, 0.8);
+    this.api.gameOver();
+  },
+
+  update(dt) {
+    if (this.phase !== 'play') return;
+    const api = this.api;
+    const U = api.util;
+    const inp = api.input;
+
+    this.invincibleTimer = Math.max(0, this.invincibleTimer - dt);
+    this.gateCooldown = Math.max(0, this.gateCooldown - dt);
+    this.glowPulse = Math.max(0, this.glowPulse - dt * 2);
+    this.hurtFlash = Math.max(0, this.hurtFlash - dt * 3);
+    this.shiftFlash = Math.max(0, this.shiftFlash - dt * 2);
+    this.shake = Math.max(0, this.shake - dt * 15);
+
+    if (api.time >= this.timeLimit) {
+      this.endByTime();
+      return;
+    }
+
+    const t = api.time;
+    if (t < 5) { this.ballSpeed = 160; this.spawnInterval = 2.8; this.wallCount = 2; }
+    else if (t < 30) { this.ballSpeed = 175; this.spawnInterval = 2.4; this.wallCount = 4; }
+    else if (t < 60) { this.ballSpeed = 190; this.spawnInterval = 2.1; this.wallCount = 6; }
+    else if (t < 90) { this.ballSpeed = 200; this.spawnInterval = 1.9; this.wallCount = 8; }
+    else if (t < 120) { this.ballSpeed = 210; this.spawnInterval = 1.7; this.wallCount = 10; }
+    else { this.ballSpeed = 220; this.spawnInterval = 1.5; this.wallCount = 12; }
+
+    if (this.walls.length < this.wallCount && t - this.lastWallAdd > 4) {
+      this.addWall(this.walls.length);
+      this.lastWallAdd = t;
+    }
+
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0 && this.balls.length < 2) {
+      this.spawnBall();
+      this.spawnTimer = this.spawnInterval;
+    }
+
+    for (let g of this.gates) {
+      g.cooldown = Math.max(0, g.cooldown - dt);
+      g.glow = Math.max(0, g.glow - dt * 2);
+    }
+
+    for (let p of this.pins) {
+      if (!p.alive && p.respawnTimer > 0) {
+        p.respawnTimer -= dt;
+        if (p.respawnTimer <= 0) {
+          p.alive = true;
+          p.respawnTimer = 0;
+          this.burst(p.x, p.y, 'rgba(255,255,200,0.8)', 6, 60, 0.3);
+        }
+      }
+      p.hitAnim = Math.max(0, p.hitAnim - dt * 3);
+    }
+
+    for (let i = this.balls.length - 1; i >= 0; i--) {
+      const b = this.balls[i];
+      if (!b.active) { this.balls.splice(i, 1); continue; }
+
+      b.x -= this.ballSpeed * dt;
+      b.y += b.vy * dt;
+      b.vy *= 0.90;
+
+      if (inp.pointer.down) {
+        b.y += inp.pointer.dy;
+      } else {
+        if (inp.up) b.y -= 320 * dt;
+        if (inp.down) b.y += 320 * dt;
+      }
+
+      if (this.invincibleTimer > 0) {
+        b.y = U.clamp(b.y, b.r + 2, this.H - b.r - 2);
+      }
+
+      for (let wi = 0; wi < this.walls.length; wi++) {
+        const w = this.walls[wi];
+        if (this.circleRect(b.x, b.y, b.r, w.x, w.y, w.w, w.h)) {
+          if (b.color === w.color) {
+            const cy = w.y + w.h / 2;
+            if (b.y < cy) {
+              b.vy = -240;
+              b.y = w.y - b.r - 1;
+            } else {
+              b.vy = 240;
+              b.y = w.y + w.h + b.r + 1;
+            }
+            b.y = U.clamp(b.y, b.r + 1, this.H - b.r - 1);
+            b.bounced = true;
+            w.flash = 0.7;
+            api.sound.play('hit');
+            api.sound.tone(440, 0.06, 'square', 0.08, 330);
+            this.burst(b.x, b.y, this.C.cols[b.color].main, 7, 130, 0.3);
+          } else {
+            const passKey = w.id + '_' + b.color;
+            if (!b.passedWalls.includes(passKey)) {
+              b.passedWalls.push(passKey);
+              w.flash = 0.3;
+              api.sound.tone(330, 0.05, 'sine', 0.06, 440);
+              this.burst(b.x, b.y, this.C.cols[b.color].light, 4, 80, 0.25);
+            }
+          }
+        }
+      }
+
+      if (this.gateCooldown <= 0) {
+        for (let g of this.gates) {
+          if (!g.triggered && b.x > g.x && b.x < g.x + g.w && b.y > g.y && b.y < g.y + g.h) {
+            g.triggered = true;
+            g.glow = 1;
+            g.cooldown = 0.6;
+            this.gateCooldown = 0.6;
+            this.shiftColors(b.color);
+            this.popup(b.x, b.y + 35, 'COLOR SHIFT!', this.C.gold, true);
+          }
+        }
+      }
+
+      for (let g of this.gates) {
+        if (g.cooldown <= 0) {
+          const ballInGate = (b.x > g.x && b.x < g.x + g.w && b.y > g.y && b.y < g.y + g.h);
+          if (!ballInGate) g.triggered = false;
+        }
+      }
+
+      if (this.invincibleTimer <= 0) {
+        if (b.y < b.r || b.y > this.H - b.r) {
+          this.missBall(b);
+          continue;
+        }
+      }
+
+      for (let p of this.pins) {
+        if (!p.alive) continue;
+        const d = U.dist(b.x, b.y, p.x, p.y);
+        if (d < b.r + p.r) {
+          this.hitPin(b, p);
+          b.active = false;
+          break;
+        }
+      }
+
+      if (b.x < -30) b.active = false;
+
+      b.trail.push({ x: b.x, y: b.y });
+      if (b.trail.length > 15) b.trail.shift();
+    }
+
+    for (let g of this.gates) {
+      if (this.balls.length === 0 && g.cooldown <= 0) g.triggered = false;
+    }
+
+    for (let w of this.walls) w.flash = Math.max(0, w.flash - dt * 3);
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vy += 200 * dt; p.life -= dt;
+      if (p.life <= 0) this.particles.splice(i, 1);
+    }
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      const r = this.rings[i];
+      r.r += r.vr * dt; r.life -= dt;
+      if (r.life <= 0) this.rings.splice(i, 1);
+    }
+    for (let i = this.popups.length - 1; i >= 0; i--) {
+      const p = this.popups[i];
+      p.y -= 45 * dt; p.life -= dt;
+      if (p.life <= 0) this.popups.splice(i, 1);
+    }
+  },
+
+  draw(ctx) {
+    const W = this.W, H = this.H;
+    const U = this.api.util;
+
+    const sx = this.shake > 0 ? U.rand(-this.shake, this.shake) * 0.5 : 0;
+    const sy = this.shake > 0 ? U.rand(-this.shake, this.shake) * 0.5 : 0;
+    ctx.save();
+    ctx.translate(sx, sy);
+
+    this.drawBackground(ctx, W, H);
+
+    // OOB danger zones
+    if (this.invincibleTimer <= 0) {
+      ctx.fillStyle = 'rgba(255,40,40,0.08)';
+      ctx.fillRect(0, 0, W, 32);
+      ctx.fillRect(0, H - 20, W, 20);
+      ctx.strokeStyle = 'rgba(255,60,60,0.3)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(0, 32); ctx.lineTo(W, 32);
+      ctx.moveTo(0, H - 20); ctx.lineTo(W, H - 20);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Lane guide lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 5; i++) {
+      const ly = 50 + i * 60;
+      ctx.beginPath(); ctx.moveTo(70, ly); ctx.lineTo(W - 10, ly); ctx.stroke();
+    }
+
+    // Pin zone glow
+    const pinG = ctx.createLinearGradient(0, 0, 75, 0);
+    pinG.addColorStop(0, 'rgba(255,215,0,0.22)');
+    pinG.addColorStop(1, 'rgba(255,215,0,0)');
+    ctx.fillStyle = pinG;
+    ctx.fillRect(0, 32, 75, H - 52);
+
+    // Direction arrows showing ball flow
+    ctx.globalAlpha = 0.12;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let ax = 100; ax < W - 40; ax += 120) {
+      ctx.fillText('◀', ax, H / 2 + 40);
+    }
+    ctx.globalAlpha = 1;
+
+    this.drawGates(ctx);
+    this.drawWalls(ctx);
+    this.drawPins(ctx);
+    this.drawBalls(ctx);
+
+    // Particles
+    for (let p of this.particles) {
+      const a = p.life / p.max;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = p.col;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * a, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Rings
+    for (let r of this.rings) {
+      const a = r.life / r.max;
+      ctx.globalAlpha = a * 0.7;
+      ctx.strokeStyle = r.col;
+      ctx.lineWidth = r.w;
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    // Popups
+    for (let p of this.popups) {
+      const a = p.life / p.max;
+      ctx.globalAlpha = a;
+      ctx.font = (p.big ? 'bold 16px' : '12px') + ' sans-serif';
+      ctx.fillStyle = p.col;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(p.txt, p.x, p.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+
+    if (this.hurtFlash > 0) {
+      ctx.fillStyle = `rgba(255,50,50,${this.hurtFlash * 0.2})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (this.glowPulse > 0) {
+      ctx.fillStyle = `rgba(255,255,200,${this.glowPulse * 0.12})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (this.shiftFlash > 0) {
+      const fc = this.C.cols[this.shiftFromColor];
+      const tc = this.C.cols[this.shiftToColor];
+      ctx.globalAlpha = this.shiftFlash * 0.15;
+      ctx.fillStyle = tc.main;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
+
+    this.drawHUD(ctx, W, H);
+  },
+
+  drawBackground(ctx, W, H) {
+    // Sky gradient at top
+    const skyG = ctx.createLinearGradient(0, 0, 0, 32);
+    skyG.addColorStop(0, '#1a2a4a');
+    skyG.addColorStop(1, '#2a4a6a');
+    ctx.fillStyle = skyG;
+    ctx.fillRect(0, 0, W, 32);
+
+    // Main play field - dark green felt
+    const fieldG = ctx.createLinearGradient(0, 32, 0, H);
+    fieldG.addColorStop(0, '#1a4a3a');
+    fieldG.addColorStop(0.3, '#1d5540');
+    fieldG.addColorStop(0.7, '#164a35');
+    fieldG.addColorStop(1, '#0f3a28');
+    ctx.fillStyle = fieldG;
+    ctx.fillRect(0, 32, W, H - 32);
+
+    // Subtle felt texture
+    ctx.globalAlpha = 0.04;
+    for (let i = 0; i < 12; i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#000000';
+      ctx.fillRect(i * 55, 32, 28, H - 32);
+    }
+    ctx.globalAlpha = 1;
+
+    // Bottom danger strip
+    ctx.fillStyle = 'rgba(40,10,10,0.4)';
+    ctx.fillRect(0, H - 20, W, 20);
+
+    // Top gate area background
+    ctx.fillStyle = 'rgba(20,30,50,0.5)';
+    ctx.fillRect(0, 32, W, 26);
+
+    // Stadium crowd at top
+    ctx.globalAlpha = 0.15;
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 40; col++) {
+        const x = col * 16 + (row % 2) * 8 + 4;
+        const y = 4 + row * 14;
+        const hue = ((col * 11 + row * 17 + 30) % 360);
+        ctx.fillStyle = `hsl(${hue}, 40%, 50%)`;
+        ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  },
+
+  drawGates(ctx) {
+    for (let g of this.gates) {
+      const glow = g.glow;
+      if (glow > 0) { ctx.shadowColor = '#ffd700'; ctx.shadowBlur = 18 * glow; }
+
+      const gGrad = ctx.createLinearGradient(g.x, g.y, g.x, g.y + g.h);
+      gGrad.addColorStop(0, `rgba(255,215,0,${0.6 + glow * 0.4})`);
+      gGrad.addColorStop(0.5, `rgba(255,255,220,${0.8 + glow * 0.2})`);
+      gGrad.addColorStop(1, `rgba(255,215,0,${0.6 + glow * 0.4})`);
+      ctx.fillStyle = gGrad;
+
+      const rad = 8;
+      ctx.beginPath();
+      ctx.moveTo(g.x + rad, g.y);
+      ctx.lineTo(g.x + g.w - rad, g.y);
+      ctx.quadraticCurveTo(g.x + g.w, g.y, g.x + g.w, g.y + rad);
+      ctx.lineTo(g.x + g.w, g.y + g.h - rad);
+      ctx.quadraticCurveTo(g.x + g.w, g.y + g.h, g.x + g.w - rad, g.y + g.h);
+      ctx.lineTo(g.x + rad, g.y + g.h);
+      ctx.quadraticCurveTo(g.x, g.y + g.h, g.x, g.y + g.h - rad);
+      ctx.lineTo(g.x, g.y + rad);
+      ctx.quadraticCurveTo(g.x, g.y, g.x + rad, g.y);
+      ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Gate label
+      ctx.fillStyle = 'rgba(80,50,0,0.8)';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('⇅ COLOR GATE', g.x + g.w / 2, g.y + g.h / 2);
+
+      // Pulsing border
+      const pulse = 0.4 + Math.sin(this.api.time * 4) * 0.2;
+      ctx.strokeStyle = `rgba(255,215,0,${pulse + glow * 0.5})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Arrow indicators
+      ctx.fillStyle = `rgba(255,215,0,${0.5 + glow * 0.5})`;
+      ctx.font = '11px sans-serif';
+      ctx.fillText('▼', g.x + 10, g.y + g.h / 2);
+      ctx.fillText('▼', g.x + g.w - 10, g.y + g.h / 2);
+    }
+  },
+
+  drawWalls(ctx) {
+    for (let w of this.walls) {
+      const col = this.C.cols[w.color];
+      const flash = w.flash;
+
+      // Wall shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.fillRect(w.x + 3, w.y + 3, w.w, w.h);
+
+      const wGrad = ctx.createLinearGradient(w.x, w.y, w.x + w.w, w.y + w.h);
+      wGrad.addColorStop(0, col.main);
+      wGrad.addColorStop(0.4, col.light);
+      wGrad.addColorStop(1, col.dark);
+      ctx.fillStyle = wGrad;
+
+      const rad = 5;
+      ctx.beginPath();
+      ctx.moveTo(w.x + rad, w.y);
+      ctx.lineTo(w.x + w.w - rad, w.y);
+      ctx.quadraticCurveTo(w.x + w.w, w.y, w.x + w.w, w.y + rad);
+      ctx.lineTo(w.x + w.w, w.y + w.h - rad);
+      ctx.quadraticCurveTo(w.x + w.w, w.y + w.h, w.x + w.w - rad, w.y + w.h);
+      ctx.lineTo(w.x + rad, w.y + w.h);
+      ctx.quadraticCurveTo(w.x, w.y + w.h, w.x, w.y + w.h - rad);
+      ctx.lineTo(w.x, w.y + rad);
+      ctx.quadraticCurveTo(w.x, w.y, w.x + rad, w.y);
+      ctx.closePath(); ctx.fill();
+
+      // Jelly shine
+      ctx.fillStyle = `rgba(255,255,255,${0.22 + flash * 0.4})`;
+      ctx.beginPath();
+      ctx.ellipse(w.x + w.w * 0.35, w.y + w.h * 0.18, w.w * 0.25, w.h * 0.08, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Jelly texture
+      ctx.globalAlpha = 0.1;
+      ctx.fillStyle = '#ffffff';
+      for (let sy = w.y + 10; sy < w.y + w.h - 5; sy += 12) {
+        ctx.fillRect(w.x + 2, sy, w.w - 4, 2);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.strokeStyle = col.dark;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(w.x + rad, w.y);
+      ctx.lineTo(w.x + w.w - rad, w.y);
+      ctx.quadraticCurveTo(w.x + w.w, w.y, w.x + w.w, w.y + rad);
+      ctx.lineTo(w.x + w.w, w.y + w.h - rad);
+      ctx.quadraticCurveTo(w.x + w.w, w.y + w.h, w.x + w.w - rad, w.y + w.h);
+      ctx.lineTo(w.x + rad, w.y + w.h);
+      ctx.quadraticCurveTo(w.x, w.y + w.h, w.x, w.y + w.h - rad);
+      ctx.lineTo(w.x, w.y + rad);
+      ctx.quadraticCurveTo(w.x, w.y, w.x + rad, w.y);
+      ctx.closePath(); ctx.stroke();
+
+      if (flash > 0) {
+        ctx.fillStyle = `rgba(255,255,255,${flash * 0.5})`;
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+      }
+    }
+  },
+
+  drawPins(ctx) {
+    for (let p of this.pins) {
+      if (!p.alive) {
+        if (p.hitAnim > 0) {
+          ctx.globalAlpha = p.hitAnim;
+          ctx.fillStyle = '#ffd700';
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (2 - p.hitAnim), 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+        if (p.respawnTimer > 0) {
+          ctx.globalAlpha = 0.3 + 0.2 * Math.sin(this.api.time * 4);
+          ctx.strokeStyle = '#ffd700';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.globalAlpha = 1;
+        }
+        continue;
+      }
+      const px = p.x, py = p.y, pr = p.r;
+      ctx.fillStyle = 'rgba(0,0,0,0.15)';
+      ctx.beginPath(); ctx.ellipse(px + 2, py + pr * 0.8, pr * 0.7, pr * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+      const pinG = ctx.createRadialGradient(px - pr * 0.3, py - pr * 0.3, 0, px, py, pr * 1.2);
+      pinG.addColorStop(0, '#ffffff');
+      pinG.addColorStop(0.5, '#f0e8d8');
+      pinG.addColorStop(1, '#c8b898');
+      ctx.fillStyle = pinG;
+      ctx.beginPath(); ctx.ellipse(px, py, pr * 0.65, pr, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(220,50,50,0.65)';
+      ctx.fillRect(px - pr * 0.55, py - pr * 0.2, pr * 1.1, pr * 0.22);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath(); ctx.ellipse(px - pr * 0.2, py - pr * 0.4, pr * 0.18, pr * 0.12, -0.4, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(150,120,80,0.4)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(px, py, pr * 0.65, pr, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+  },
+
+  drawBalls(ctx) {
+    for (let b of this.balls) {
+      if (!b.active) continue;
+      const col = this.C.cols[b.color];
+
+      // Trail
+      for (let i = 0; i < b.trail.length; i++) {
+        const t = b.trail[i];
+        const alpha = (i / b.trail.length) * 0.3;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = col.light;
+        ctx.beginPath(); ctx.arc(t.x, t.y, b.r * (i / b.trail.length) * 0.6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Trajectory preview line
+      ctx.globalAlpha = 0.15;
+      ctx.strokeStyle = col.light;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - 80, b.y + b.vy * 0.3);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+
+      // Shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.beginPath(); ctx.ellipse(b.x + 3, b.y + b.r * 0.7, b.r * 0.75, b.r * 0.28, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Ball body
+      const bGrad = ctx.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.1, b.x, b.y, b.r * 1.1);
+      bGrad.addColorStop(0, col.light);
+      bGrad.addColorStop(0.4, col.main);
+      bGrad.addColorStop(1, col.dark);
+      ctx.fillStyle = bGrad;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+
+      // Highlight
+      const hlG = ctx.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.4, 0, b.x - b.r * 0.2, b.y - b.r * 0.3, b.r * 0.5);
+      hlG.addColorStop(0, 'rgba(255,255,255,0.8)');
+      hlG.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = hlG;
+      ctx.beginPath(); ctx.ellipse(b.x - b.r * 0.25, b.y - b.r * 0.35, b.r * 0.35, b.r * 0.22, -0.3, 0, Math.PI * 2); ctx.fill();
+
+      // Shape indicator
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.font = '9px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(['●', '◆', '▲'][b.color], b.x, b.y + 1);
+
+      ctx.strokeStyle = col.dark;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke();
+    }
+  },
+
+  drawHUD(ctx, W, H) {
+    const api = this.api;
+
+    // Top HUD bar - compact, above play area
+    const hudG = ctx.createLinearGradient(0, 0, 0, 30);
+    hudG.addColorStop(0, 'rgba(10,15,30,0.85)');
+    hudG.addColorStop(1, 'rgba(10,15,30,0.6)');
+    ctx.fillStyle = hudG;
+    ctx.fillRect(0, 0, W, 30);
+
+    ctx.textBaseline = 'top';
+
+    // Score - left
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillStyle = this.C.hud;
+    ctx.textAlign = 'left';
+    ctx.fillText('SCORE', 8, 3);
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText(String(this.score), 8, 16);
+
+    // Streak
+    if (this.streak > 1) {
+      ctx.fillStyle = this.C.gold;
+      ctx.font = 'bold 10px sans-serif';
+      ctx.fillText('×' + this.streak, 60, 16);
+    }
+
+    // Lives - center left
+    ctx.textAlign = 'left';
+    ctx.font = '11px sans-serif';
+    ctx.fillStyle = this.C.hud;
+    ctx.fillText('LIVES', 100, 3);
+    for (let i = 0; i < 3; i++) {
+      if (i < 3 - this.misses) {
+        ctx.fillStyle = '#ff6688';
+        ctx.fillText('♥', 100 + i * 14, 15);
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.2)';
+        ctx.fillText('♡', 100 + i * 14, 15);
+      }
+    }
+
+    // Pins progress - center right
+    ctx.textAlign = 'center';
+    ctx.fillStyle = this.C.hud;
+    ctx.font = '10px sans-serif';
+    ctx.fillText('PINS ' + this.totalCleared + '/20', W / 2 + 50, 3);
+    // Progress bar
+    const barW = 60;
+    const barX = W / 2 + 20;
+    const barY = 18;
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    ctx.fillRect(barX, barY, barW, 5);
+    ctx.fillStyle = this.C.gold;
+    ctx.fillRect(barX, barY, barW * (this.totalCleared / 20), 5);
+
+    // Next ball
+    ctx.textAlign = 'right';
+    ctx.font = '9px sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.fillText('NEXT', W - 22, 3);
+    const nc = this.C.cols[this.nextBallColor];
+    ctx.fillStyle = nc.main;
+    ctx.beginPath(); ctx.arc(W - 10, 14, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = nc.light;
+    ctx.beginPath(); ctx.arc(W - 12, 12, 2.5, 0, Math.PI * 2); ctx.fill();
+
+    // Time
+    const remaining = Math.max(0, this.timeLimit - api.time);
+    ctx.textAlign = 'right';
+    ctx.font = '9px sans-serif';
+    ctx.fillStyle = remaining < 30 ? '#ff8888' : 'rgba(255,255,255,0.5)';
+    ctx.fillText(Math.ceil(remaining) + 's', W - 10, 22);
+
+    // Invincible indicator
+    if (this.invincibleTimer > 0) {
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillStyle = `rgba(255,255,150,${0.5 + Math.sin(api.time * 6) * 0.3})`;
+      ctx.fillText('READY...', W / 2, 34);
+    }
+
+    // Color legend at bottom
+    ctx.textAlign = 'left';
+    ctx.font = '9px sans-serif';
+    const legendY = H - 10;
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.fillRect(4, legendY - 9, 130, 14);
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = this.C.cols[i].main;
+      ctx.beginPath(); ctx.arc(14 + i * 42, legendY - 2, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.fillText(['赤','青','黄'][i], 21 + i * 42, legendY - 6);
+    }
+
+    // Right side: "Ball enters here" indicator
+    ctx.globalAlpha = 0.3 + Math.sin(api.time * 3) * 0.1;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('▶ BALL', W - 5, H / 2 - 20);
+    ctx.globalAlpha = 1;
+
+    // Left side: pin zone label
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = '#ffd700';
+    ctx.font = '9px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('PINS', 5, H / 2 + 55);
+    ctx.globalAlpha = 1;
+  },
+
+  debug() {
+    if (!this.balls || this.balls.length === 0) {
+      return {
+        player: null,
+        enemies: this.walls ? this.walls.length : null,
+        hp: this.misses !== undefined ? 3 - this.misses : null,
+        score: this.score || 0
+      };
+    }
+    const b = this.balls[0];
+    return {
+      player: { x: b.x, y: b.y },
+      enemies: this.walls ? this.walls.length : null,
+      hp: 3 - this.misses,
+      score: this.score
+    };
+  }
+};
+// ===== ここまで =====
+__boot(typeof Game !== "undefined" ? Game : null);
+</script>
+</body>
+</html>
