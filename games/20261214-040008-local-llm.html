@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261214-040008-local-llm", "title": "ネオン恐竜・深層落下", "summary": "暗闇の洞窟を縦に落下する恐竜を操り、上から降ってくる光壁の「色付きの隙間」を正しい色の壁で破壊しながら生き延びろ。色を間違えると壁が硬いまま通り抜ける。60秒の生存タイムを競うネオン落下パズル。", "rules": ["画面下部の恐竜を左右に動かして、上から降ってくるネオン光壁の隙間をすり抜ける。", "光壁の隙間は3色（赤・青・黄）のいずれかで縁取られている。恐竜は接触した瞬間にその色の壁を「消化」して無効化し、そのまま素通りできる。", "ただし恐竜は直前に通過した壁の色を「現在色」として表示する。現在色と同じ色の壁は無害に素通りできるが、違う色の壁に接触すると体力が1減る。", "体力は3。0になるとゲームオーバー。生存時間がスコア。60秒耐え続ければクリア。", "色切り替えボタンで現在色を次の色（赤→青→黄→赤）に切り替えられる。"], "controls": {"スマホ": "画面下部に仮想パッドを配置。左半分で左右移動（パッド上をスライド）、右半分に色切り替えボタン（現在色が色円で表示）。", "PC": "左右キーで移動、Zキーで色切り替え。"}, "cfg": {"mode": "2d", "w": 360, "h": 640, "scheme": "仮想パッド", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261214-040008-local-llm", "title": "ネオン恐竜・深層落下", "summary": "暗闇の洞窟を落下する恐竜を操り、光壁の隙間を正しい色で破壊しながら生き延びるネオン落下パズル。60秒の生存タイムを競う。", "rules": ["画面下部の恐竜を左右に動かして、上から降ってくるネオン光壁の隙間をすり抜ける。", "恐竜の色と隙間の色が一致すると壁を「消化」して無効化し、素通りできる（+20ボーナス）。色が違う、または隙間外に当たると体力が1減る。", "体力は3。0でゲームオーバー。生存時間（×10）＋消化ボーナスがスコア。60秒耐えればクリア。", "画面をタップすると恐竜の色が切り替わる。消化を5回行うごとにHPが1回復する（最大3、序盤限定ではなくゲーム中いつでも有効）。"], "controls": {"スマホ": "指を画面に置いたまま左右にドラッグすると恐竜が移動し、画面をタップすると色を切り替える。", "PC": "矢印キーで移動、ZキーまたはXキーで色を切り替える。"}, "cfg": {"mode": "2d", "w": 360, "h": 640, "scheme": "ドラッグ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script >
 "use strict";
 // ============================================================
@@ -742,6 +742,9 @@ const Game = {
     this.rings = [];
     this.tapFx = [];
 
+    this.dragActive = false;
+    this.dragAccum = 0;
+
     this.rocks = [];
     for (let i = 0; i < 60; i++) {
       const layer = i < 40 ? 0 : 1;
@@ -1007,6 +1010,7 @@ const Game = {
     const inp = a.input || {};
     const W = this.W;
     const H = this.H;
+    const ptr = inp.pointer || {};
 
     if (this.inv > 0) this.inv -= dt;
     if (this.flash > 0) this.flash -= dt;
@@ -1017,28 +1021,51 @@ const Game = {
     if (!this.done) {
       this.t += dt;
 
+      // --- DRAG movement (primary) ---
+      let dragged = false;
+      if (ptr.down) {
+        const pdx = this.fin(ptr.dx, 0);
+        if (Math.abs(pdx) > 0.1) {
+          this.px += pdx;
+          this.vx = pdx / dt;
+          this.dragAccum += Math.abs(pdx);
+          dragged = true;
+        }
+      }
+
+      // --- Keyboard movement (secondary / PC) ---
       let sx = 0;
-      if (inp.stick) sx = this.fin(inp.stick.x, 0);
       if (inp.left) sx -= 1;
       if (inp.right) sx += 1;
       sx = U.clamp(sx, -1, 1);
-      const k = 1 - Math.exp(-16 * dt);
-      this.vx += (sx * this.PMAX - this.vx) * k;
-      this.px += this.vx * dt;
+
+      if (!dragged) {
+        const k = 1 - Math.exp(-16 * dt);
+        this.vx += (sx * this.PMAX - this.vx) * k;
+        this.px += this.vx * dt;
+      } else {
+        // blend keyboard into drag slightly
+        if (sx !== 0) {
+          this.px += sx * this.PMAX * dt * 0.3;
+        }
+      }
+
+      // clamp position
       if (this.px < 20) { this.px = 20; if (this.vx < 0) this.vx = 0; }
       if (this.px > 340) { this.px = 340; if (this.vx > 0) this.vx = 0; }
 
+      // --- Color switch: tap or Z/X key ---
       let switched = false;
       if (inp.aPressed || inp.bPressed) { this.switchColor(); switched = true; }
       if (!switched && inp.tap && this.tapLock <= 0) {
-        const ptr = inp.pointer || {};
-        const tx = this.fin(ptr.x, W * 0.75);
+        const tx = this.fin(ptr.x, W * 0.5);
         const ty = this.fin(ptr.y, H * 0.5);
-        if (tx > W * 0.45) {
-          this.switchColor();
-          this.tapRipple(tx, ty, this.COLORS[this.colorIdx]);
-        }
+        this.switchColor();
+        this.tapRipple(tx, ty, this.COLORS[this.colorIdx]);
+        switched = true;
       }
+
+      this.dragActive = !!ptr.down;
 
       this.scrollY += 46 * dt;
 
@@ -1512,7 +1539,7 @@ const Game = {
 
     if (this.done) { ctx.restore(); return; }
 
-    // 次壁の予兆（画面上部・HUDの下）
+    // 次壁の予兆
     if (this.nextPlan && this.spawnT < this.LEAD) {
       const a = Math.max(0, Math.min(1, (this.LEAD - this.spawnT) / this.LEAD));
       const y = this.SCRIM + 16;
@@ -1520,7 +1547,6 @@ const Game = {
       for (let i = 0; i < this.nextPlan.length; i++) {
         const p = this.nextPlan[i];
         for (let k = 0; k < p.cols.length; k++) {
-          const g = p.gapsFor ? p.gapsFor[k] : null;
           const gx = p.cx;
           const gc = this.COLORS[p.cols[k]];
           const gl = gx - p.gw / 2;
@@ -1544,7 +1570,6 @@ const Game = {
           ctx.lineTo(gx - 5, y + 19);
           ctx.closePath();
           ctx.fill();
-          if (g) { /* noop */ }
         }
       }
       ctx.globalAlpha = a * 0.7;
@@ -1555,37 +1580,76 @@ const Game = {
       ctx.globalAlpha = 1;
     }
 
-    // 色切り替えの案内（右下・仮想Aボタンの上）
-    const hx = W - 60;
-    const hy = H - 176;
+    // ドラッグ操作の案内（画面下部）
+    if (this.t < 8) {
+      const a = Math.max(0, Math.min(1, (8 - this.t) / 2));
+      ctx.globalAlpha = a * 0.9;
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 13px monospace';
+      ctx.fillStyle = '#9fe8ff';
+      ctx.shadowColor = '#30d0ff';
+      ctx.shadowBlur = 12;
+      ctx.fillText('DRAG to Move', W / 2, H - 100);
+      ctx.font = 'bold 11px monospace';
+      ctx.fillStyle = col;
+      ctx.shadowColor = col;
+      ctx.fillText('TAP to Switch Color', W / 2, H - 80);
+      ctx.shadowBlur = 0;
+      ctx.font = '9px monospace';
+      ctx.fillStyle = 'rgba(190,220,255,0.75)';
+      ctx.fillText('PC: Arrow Keys / Z', W / 2, H - 62);
+      ctx.globalAlpha = 1;
+    }
+
+    // 常時表示：小さな操作ヒント（下部中央）
+    const hy = H - 28;
+    ctx.globalAlpha = 0.45;
+    ctx.textAlign = 'center';
+    ctx.font = '9px monospace';
+    ctx.fillStyle = 'rgba(160,200,255,0.7)';
+    ctx.fillText('DRAG \u2190\u2192  |  TAP = COLOR', W / 2, hy);
+    ctx.globalAlpha = 1;
+
+    // ドラッグ中の視覚フィードバック
+    if (this.dragActive) {
+      ctx.globalAlpha = 0.12;
+      ctx.fillStyle = col;
+      ctx.fillRect(0, H - 4, W, 4);
+      ctx.globalAlpha = 1;
+    }
+
+    // 色切り替えの案内（右下）
+    const hx = W - 56;
+    const hyy = H - 160;
     const pulse = 0.5 + 0.5 * Math.sin(this.t * 3);
-    ctx.globalAlpha = 0.55 + 0.3 * pulse;
+    ctx.globalAlpha = 0.5 + 0.3 * pulse;
     ctx.strokeStyle = col;
     ctx.shadowColor = col;
     ctx.shadowBlur = 12;
     ctx.lineWidth = 1.6;
-    this.roundRect(ctx, hx - 40, hy - 13, 80, 26, 9);
+    this.roundRect(ctx, hx - 36, hyy - 12, 72, 24, 8);
     ctx.stroke();
     ctx.shadowBlur = 0;
     ctx.fillStyle = 'rgba(6,8,20,0.5)';
-    this.roundRect(ctx, hx - 40, hy - 13, 80, 26, 9);
+    this.roundRect(ctx, hx - 36, hyy - 12, 72, 24, 8);
     ctx.fill();
     ctx.fillStyle = col;
-    ctx.font = 'bold 11px monospace';
+    ctx.font = 'bold 10px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('COLOR', hx - 8, hy);
+    ctx.fillText('COLOR', hx - 6, hyy);
     ctx.beginPath();
-    ctx.moveTo(hx + 22, hy - 5);
-    ctx.lineTo(hx + 30, hy - 5);
-    ctx.lineTo(hx + 26, hy + 5);
+    ctx.moveTo(hx + 18, hyy - 4);
+    ctx.lineTo(hx + 26, hyy - 4);
+    ctx.lineTo(hx + 22, hyy + 4);
     ctx.closePath();
     ctx.fill();
-    ctx.globalAlpha = 0.6;
+    ctx.globalAlpha = 0.55;
     ctx.font = '8px monospace';
     ctx.fillStyle = 'rgba(200,220,255,0.85)';
-    ctx.fillText('TAP RIGHT / Z', hx, hy + 22);
+    ctx.fillText('TAP / Z', hx, hyy + 18);
     ctx.globalAlpha = 1;
 
+    // 序盤のルール説明
     if (this.t < 7) {
       const a = Math.max(0, Math.min(1, (7 - this.t) / 2));
       ctx.globalAlpha = a * 0.9;
