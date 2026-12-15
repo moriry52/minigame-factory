@@ -85,7 +85,7 @@ html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
   </div>
   <div id="pad"></div>
 </div>
-<script type="application/json" id="meta">{"id": "20261215-160019-local-llm-blackwell", "title": "重力結界：魔法石の軌跡", "summary": "重力の向きを切り替えて魔法石をゲートへ導く3Dパズル。反転のタイミングで石同士をぶつけ「共鳴」を狙え！", "rules": ["画面中央の結界内に浮遊する魔法石を、スワイプで「初期速度ベクトル」を付与する。", "重力反転ボタン（タップ）で、重力の向きを「上・下・左・右」の4方向へ切り替える。石は常に重力方向へ加速し続ける。", "同じ属性の石が「互いに接触」した瞬間に「共鳴」が発生し、その2つが融合して高得点の「魔力石」に変化し、自動で最も近いゲートへ吸い寄せられる。", "魔力石がゲートを通過すると得点が加算される。魔力石が壁に衝突すると消滅し、ペナルティを受ける。", "制限時間3分以内に高得点を目指せ。時間切れまたは魔力石の全消滅で終了。"], "controls": {"スマホ": "画面をスワイプして最寄りの石に初期速度を与える。画面のどこかをタップすると重力方向が時計回りに切り替わる（専用の下部ボタンは存在せず、画面全体タップで反転）。", "PC": "マウスドラッグで石に初期速度を与える。右クリック（b入力）またはAキー（a入力）で重力方向を時計回りに切り替える（Eキーでは切り替わらない）。"}, "cfg": {"mode": "3d", "w": 360, "h": 640, "scheme": "タップ/スワイプ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script type="application/json" id="meta">{"id": "20261215-160019-local-llm-blackwell", "title": "重力結界：魔法石の軌跡", "summary": "重力の向きを切り替えて魔法石をゲートへ導く3Dパズル。反転のタイミングで石同士をぶつけ「共鳴」を狙え！", "rules": ["同じ色の魔法石同士を接触させると融合して「魔力石」になり、最寄りのゲートへ引き寄せられます。", "魔力石がゲートを通過すると得点が加算され、壁に衝突すると消滅して魔力核（ライフ）と得点を失います。", "石は重力方向へ常に加速し続けます。魔力核がすべて尽きる前に、制限時間3分以内で高得点を目指しましょう。"], "controls": {"スマホ": "画面をタップすると重力の向きが時計回りに切り替わり、画面をさっと払う（スワイプ）と最寄りの石をその方向へ弾きます。", "PC": "マウスを押したまま動かして離す（ドラッグ）か矢印キーで石を弾き、Aキーまたは右クリックで重力の向きを時計回りに切り替えます。"}, "cfg": {"mode": "3d", "w": 360, "h": 640, "scheme": "タップ/スワイプ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
 <script type="module">
 import * as THREE from "three";
 "use strict";
@@ -702,129 +702,161 @@ const Game = {
     this.state = 'play';
     this.timeLeft = 180;
     this.score = 0;
-    this.gravityDir = 0;
-    this.gravityCooldown = 3.0;
-    this.gravityCooldownMax = 3.0;
-    this.gravityAccel = 8;
-    this.diffTimer = 0;
-    this.arenaSize = 5;
-    this.arenaDepth = 2;
-    this.gateInset = 4.0;
-    this.gateRadius = 0.8;
-    this.wallMargin = 0.3;
-    this.resonanceTimer = 0;
-    this.gracePeriod = 3.0;
-    this.bounceCoeff = 0.6;
+    this.hp = 3; // 魔力石の許容消滅回数（ライフ）
 
-    this.camera.fov = 55;
+    // 重力: 0=上, 1=右, 2=下, 3=左 (時計回り)
+    this.gravityDir = 2; // 最初は下向き
+    this.gravityCooldown = 0;
+    this.gravityAccel = 7.0;
+
+    this.arenaWidth = 3.8;
+    this.arenaHeight = 5.2;
+    this.arenaDepth = 1.5;
+    this.gateRadius = 0.85;
+    this.wallMargin = 0.25;
+    this.resonanceTimer = 0;
+    this.spawnTimer = 0;
+
+    // カメラ設定（360x640 の縦長画面にフィット）
+    this.camera.fov = 50;
     this.camera.near = 0.1;
     this.camera.far = 100;
-    this.camera.position.set(0, 7, 13);
+    this.camera.position.set(0, 0, 13.5);
     this.camera.lookAt(0, 0, 0);
     this.camera.updateProjectionMatrix();
 
-    this.scene.background = new T.Color(0x080820);
+    this.scene.background = new T.Color(0x06061a);
 
-    const hemi = new T.HemisphereLight(0x6633aa, 0x080820, 1.2);
-    const dirL = new T.DirectionalLight(0xffffff, 0.8);
-    dirL.position.set(4, 8, 10);
+    // 照明
+    const hemi = new T.HemisphereLight(0x7755cc, 0x110822, 1.2);
+    const dirL = new T.DirectionalLight(0xffffff, 1.0);
+    dirL.position.set(3, 5, 8);
     this.scene.add(hemi, dirL);
 
-    const arenaGeo = new T.BoxGeometry(this.arenaSize * 2, this.arenaSize * 2, this.arenaDepth);
+    // 結界（外枠）
+    const arenaGeo = new T.BoxGeometry(this.arenaWidth * 2, this.arenaHeight * 2, this.arenaDepth);
     const arenaEdges = new T.EdgesGeometry(arenaGeo);
     arenaGeo.dispose();
-    const arenaLines = new T.LineSegments(arenaEdges, new T.LineBasicMaterial({ color: 0x7744bb }));
-    this.scene.add(arenaLines);
+    this.arenaLines = new T.LineSegments(arenaEdges, new T.LineBasicMaterial({ color: 0x8844ff, transparent: true, opacity: 0.8 }));
+    this.scene.add(this.arenaLines);
 
+    // 奥の壁
     const backWall = new T.Mesh(
-      new T.PlaneGeometry(this.arenaSize * 2, this.arenaSize * 2),
-      new T.MeshStandardMaterial({ color: 0x0a0a2e, roughness: 0.95 })
+      new T.PlaneGeometry(this.arenaWidth * 2, this.arenaHeight * 2),
+      new T.MeshStandardMaterial({ color: 0x0c0c28, roughness: 0.9 })
     );
-    backWall.position.z = -this.arenaDepth;
+    backWall.position.z = -this.arenaDepth * 0.5;
     this.scene.add(backWall);
 
+    // ゲート（上下左右4箇所）
     this.gates = [];
-    const gateGeo = new T.TorusGeometry(0.5, 0.09, 6, 10);
-    const gateMat = new T.MeshStandardMaterial({ color: 0xffcc00, emissive: 0xffcc00, emissiveIntensity: 0.6, roughness: 0.4, flatShading: true });
+    const gateGeo = new T.TorusGeometry(0.55, 0.08, 8, 16);
+    const gateMat = new T.MeshStandardMaterial({
+      color: 0xffdd44,
+      emissive: 0xffaa00,
+      emissiveIntensity: 0.8,
+      roughness: 0.3
+    });
     const gateDefs = [
-      { pos: new T.Vector3(-this.gateInset, 0, 0), rot: [0, Math.PI / 2, 0] },
-      { pos: new T.Vector3(this.gateInset, 0, 0), rot: [0, Math.PI / 2, 0] },
-      { pos: new T.Vector3(0, this.gateInset, 0), rot: [Math.PI / 2, 0, 0] },
-      { pos: new T.Vector3(0, -this.gateInset, 0), rot: [Math.PI / 2, 0, 0] }
+      { pos: new T.Vector3(0, this.arenaHeight - 0.3, 0), rot: [Math.PI / 2, 0, 0] },
+      { pos: new T.Vector3(this.arenaWidth - 0.3, 0, 0), rot: [0, Math.PI / 2, 0] },
+      { pos: new T.Vector3(0, -this.arenaHeight + 0.3, 0), rot: [Math.PI / 2, 0, 0] },
+      { pos: new T.Vector3(-this.arenaWidth + 0.3, 0, 0), rot: [0, Math.PI / 2, 0] }
     ];
     for (const gd of gateDefs) {
-      const gm = new T.Mesh(gateGeo, gateMat.clone());
+      const gm = new T.Mesh(gateGeo, gateMat);
       gm.position.copy(gd.pos);
       gm.rotation.set(gd.rot[0], gd.rot[1], gd.rot[2]);
       this.scene.add(gm);
       this.gates.push({ mesh: gm, pos: gd.pos.clone() });
     }
 
-    this.stoneGeo = new T.IcosahedronGeometry(0.3, 0);
-    this.magicGeo = new T.IcosahedronGeometry(0.45, 1);
+    // 重力インジケータ（矢印）
+    this.arrowGroup = new T.Group();
+    const coneGeo = new T.ConeGeometry(0.25, 0.5, 8);
+    const arrowMat = new T.MeshStandardMaterial({ color: 0x00ffff, emissive: 0x00aacc, emissiveIntensity: 0.8 });
+    this.arrowMesh = new T.Mesh(coneGeo, arrowMat);
+    this.arrowGroup.add(this.arrowMesh);
+    this.arrowGroup.position.set(0, 0, 0.5);
+    this.scene.add(this.arrowGroup);
+
+    // ジオメトリ
+    this.stoneGeo = new T.IcosahedronGeometry(0.28, 0);
+    this.magicGeo = new T.IcosahedronGeometry(0.42, 1);
+
+    // マテリアル（属性ごと）
+    this.attrColors = [0xff3355, 0x3388ff, 0x33dd66];
+    this.attrMats = this.attrColors.map(c => new T.MeshStandardMaterial({
+      color: c,
+      emissive: c,
+      emissiveIntensity: 0.4,
+      roughness: 0.4
+    }));
     this.magicMat = new T.MeshStandardMaterial({
-      color: 0xffffff, emissive: 0xffee88, emissiveIntensity: 0.9,
-      roughness: 0.2, flatShading: true
+      color: 0xffffff,
+      emissive: 0xffea00,
+      emissiveIntensity: 1.0,
+      roughness: 0.2
     });
 
     this.stones = [];
-    const stoneColors = [0xff3344, 0x3366ff, 0x33cc66];
-    const attrCounts = [3, 3, 2];
-    const positions = [
-      [-1.5, 1.5], [0.0, 1.8], [1.5, 1.5],
-      [-1.8, -0.3], [0.0, 0.2], [1.8, -0.3],
-      [-0.8, -1.8], [0.8, -1.8]
+    this.activeStone = null;
+    this.dragStart = null;
+
+    // 初期魔法石の生成（属性ペア）
+    const initialPairs = [
+      { attr: 0, p1: [-1.2, 1.5], p2: [1.2, -1.0] },
+      { attr: 1, p1: [1.2, 1.5], p2: [-1.2, -1.0] },
+      { attr: 2, p1: [-0.8, 0.2], p2: [0.8, 0.2] }
     ];
-    let idx = 0;
-    for (let attr = 0; attr < 3; attr++) {
-      for (let k = 0; k < attrCounts[attr]; k++) {
-        const mat = new T.MeshStandardMaterial({
-          color: stoneColors[attr],
-          emissive: stoneColors[attr],
-          emissiveIntensity: 0.3,
-          roughness: 0.5,
-          flatShading: true
-        });
-        const mesh = new T.Mesh(this.stoneGeo, mat);
-        mesh.position.set(positions[idx][0], positions[idx][1], 0);
-        this.scene.add(mesh);
-        this.stones.push({
-          mesh, vel: new T.Vector3(0, 0, 0),
-          attr, isMagic: false, gateTarget: null, alive: true
-        });
-        idx++;
-      }
+    for (const pair of initialPairs) {
+      this.spawnStone(pair.p1[0], pair.p1[1], pair.attr);
+      this.spawnStone(pair.p2[0], pair.p2[1], pair.attr);
     }
 
-    this.gravityArrowGeo = new T.ConeGeometry(0.25, 0.55, 4);
-    this.gravityArrowMat = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.6, flatShading: true });
-    this.gravityArrow = new T.Mesh(this.gravityArrowGeo, this.gravityArrowMat);
-    this.gravityArrow.position.set(0, -this.arenaSize - 0.8, 0);
-    this.scene.add(this.gravityArrow);
-
-    this._v1 = new T.Vector3();
     this._projV = new T.Vector3();
-    this.updateGravityArrow();
+    this._v1 = new T.Vector3();
+    this.updateGravityIndicator();
+  },
+
+  spawnStone(x, y, attr) {
+    const T = this.T;
+    const mesh = new T.Mesh(this.stoneGeo, this.attrMats[attr]);
+    mesh.position.set(x, y, 0);
+    this.scene.add(mesh);
+    const stone = {
+      mesh,
+      vel: new T.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, 0),
+      attr,
+      isMagic: false,
+      alive: true
+    };
+    this.stones.push(stone);
+    return stone;
   },
 
   getGravityVec() {
     switch (this.gravityDir) {
-      case 0: return { x: 0, y: -1, z: 0 };
-      case 1: return { x: 1, y: 0, z: 0 };
-      case 2: return { x: 0, y: 1, z: 0 };
-      default: return { x: -1, y: 0, z: 0 };
+      case 0: return { x: 0, y: 1 };  // 上
+      case 1: return { x: 1, y: 0 };  // 右
+      case 2: return { x: 0, y: -1 }; // 下
+      case 3: return { x: -1, y: 0 }; // 左
+      default: return { x: 0, y: -1 };
     }
   },
 
-  updateGravityArrow() {
-    const gv = this.getGravityVec();
-    if (gv.y === -1) this.gravityArrow.rotation.set(0, 0, Math.PI);
-    else if (gv.x === 1) this.gravityArrow.rotation.set(0, 0, -Math.PI / 2);
-    else if (gv.y === 1) this.gravityArrow.rotation.set(0, 0, 0);
-    else this.gravityArrow.rotation.set(0, 0, Math.PI / 2);
+  updateGravityIndicator() {
+    // 矢印の向き設定
+    switch (this.gravityDir) {
+      case 0: this.arrowGroup.rotation.z = 0; break;
+      case 1: this.arrowGroup.rotation.z = -Math.PI / 2; break;
+      case 2: this.arrowGroup.rotation.z = Math.PI; break;
+      case 3: this.arrowGroup.rotation.z = Math.PI / 2; break;
+    }
   },
 
   projectToScreen(mesh) {
+    if (!mesh) return { x: 180, y: 320 };
     this._projV.copy(mesh.position).project(this.camera);
     return {
       x: (this._projV.x * 0.5 + 0.5) * 360,
@@ -832,203 +864,196 @@ const Game = {
     };
   },
 
-  findNearestStoneToPointer(px, py) {
+  findNearestStoneToScreen(px, py) {
     let best = null, bestD = Infinity;
     for (const s of this.stones) {
       if (!s.alive || s.isMagic) continue;
       const sp = this.projectToScreen(s.mesh);
       const d = (sp.x - px) * (sp.x - px) + (sp.y - py) * (sp.y - py);
-      if (d < bestD) { bestD = d; best = s; }
+      if (d < bestD) {
+        bestD = d;
+        best = s;
+      }
     }
     return best;
-  },
-
-  findNearestStoneToCenter() {
-    let best = null, bestD = Infinity;
-    for (const s of this.stones) {
-      if (!s.alive || s.isMagic) continue;
-      const d = s.mesh.position.lengthSq();
-      if (d < bestD) { bestD = d; best = s; }
-    }
-    return best;
-  },
-
-  killStone(s, scoreDelta) {
-    if (!s.alive) return;
-    s.alive = false;
-    this.scene.remove(s.mesh);
-    if (scoreDelta !== 0) {
-      this.score = Math.max(0, this.score + scoreDelta);
-      this.api.setScore(this.score);
-    }
-    try { this.api.sound.play('crash'); } catch (e) {}
   },
 
   update(dt) {
     if (this.state === 'over') return;
-    const T = this.T;
     const inp = this.api.input;
+    const T = this.T;
 
     this.timeLeft -= dt;
-    this.diffTimer += dt;
-    if (this.resonanceTimer > 0) this.resonanceTimer -= dt;
-    if (this.gracePeriod > 0) this.gracePeriod -= dt;
-
-    if (this.diffTimer >= 30) {
-      this.diffTimer -= 30;
-      this.gravityCooldownMax = Math.max(0.5, this.gravityCooldownMax - 0.5);
-      this.gravityAccel = Math.min(16, this.gravityAccel + 1);
-    }
     if (this.gravityCooldown > 0) this.gravityCooldown -= dt;
+    if (this.resonanceTimer > 0) this.resonanceTimer -= dt;
 
-    // Gravity flip
-    const flipInput = inp.aPressed || inp.tap || inp.bPressed;
-    if (flipInput && this.gravityCooldown <= 0) {
-      this.gravityDir = (this.gravityDir + 1) % 4;
-      this.gravityCooldown = this.gravityCooldownMax;
-      this.updateGravityArrow();
-      for (const s of this.stones) {
-        if (s.alive && !s.isMagic) s.vel.multiplyScalar(0.5);
-      }
+    // 重力反転入力の処理
+    // スマホ: 画面タップで反転 / PC: Aキーまたは右クリック(bPressed)で反転
+    let doFlip = false;
+    if (this.api.isTouch) {
+      if (inp.tap) doFlip = true;
+    } else {
+      if (inp.aPressed || inp.bPressed) doFlip = true;
+    }
+    if (doFlip && this.gravityCooldown <= 0) {
+      this.gravityDir = (this.gravityDir + 1) % 4; // 時計回りに切替
+      this.gravityCooldown = 0.15; // 連打防止
+      this.updateGravityIndicator();
       try { this.api.sound.play('flip'); } catch (e) {}
     }
 
-    // Swipe / arrow → velocity to nearest normal stone
-    let sdx = 0, sdy = 0;
-    let usePointer = false;
-    if (inp.swipe && (inp.swipe.dx !== 0 || inp.swipe.dy !== 0)) {
-      sdx = inp.swipe.dx;
-      sdy = -inp.swipe.dy;
-      usePointer = true;
-    } else if (inp.leftPressed) { sdx = -1; }
-    else if (inp.rightPressed) { sdx = 1; }
-    else if (inp.upPressed) { sdy = 1; }
-    else if (inp.downPressed) { sdy = -1; }
+    // 操作: スワイプ / ドラッグ / キーで石に初速付与
+    let launchVec = null;
+    let targetStone = null;
 
-    if (sdx !== 0 || sdy !== 0) {
-      let target = null;
-      if (usePointer && inp.pointer) {
-        target = this.findNearestStoneToPointer(inp.pointer.x, inp.pointer.y);
+    if (inp.swipe && (inp.swipe.dx !== 0 || inp.swipe.dy !== 0)) {
+      // スマホ向けスワイプ
+      const px = inp.pointer ? inp.pointer.x : 180;
+      const py = inp.pointer ? inp.pointer.y : 320;
+      targetStone = this.findNearestStoneToScreen(px, py);
+      launchVec = { x: inp.swipe.dx * 7, y: -inp.swipe.dy * 7 };
+    } else if (!this.api.isTouch) {
+      // PC向けドラッグ操作
+      if (inp.pointer.pressed) {
+        this.dragStart = { x: inp.pointer.x, y: inp.pointer.y };
+        this.activeStone = this.findNearestStoneToScreen(inp.pointer.x, inp.pointer.y);
+      } else if (inp.pointer.released && this.dragStart && this.activeStone) {
+        const dx = inp.pointer.x - this.dragStart.x;
+        const dy = inp.pointer.y - this.dragStart.y;
+        if (dx * dx + dy * dy > 100) {
+          targetStone = this.activeStone;
+          launchVec = { x: (dx / 30) * 4, y: -(dy / 30) * 4 };
+        }
+        this.dragStart = null;
       }
-      if (!target) target = this.findNearestStoneToCenter();
-      if (target) {
-        target.vel.x += sdx * 6;
-        target.vel.y += sdy * 6;
-        try { this.api.sound.play('move'); } catch (e) {}
+      // キーボード矢印操作
+      let kx = 0, ky = 0;
+      if (inp.leftPressed) kx -= 5;
+      if (inp.rightPressed) kx += 5;
+      if (inp.upPressed) ky += 5;
+      if (inp.downPressed) ky -= 5;
+      if (kx !== 0 || ky !== 0) {
+        targetStone = this.activeStone || this.findNearestStoneToScreen(180, 320);
+        launchVec = { x: kx, y: ky };
       }
     }
 
-    // Physics
+    if (launchVec && targetStone && targetStone.alive) {
+      targetStone.vel.x += launchVec.x;
+      targetStone.vel.y += launchVec.y;
+      this.activeStone = targetStone;
+      try { this.api.sound.play('hit'); } catch (e) {}
+    }
+
+    // 物理シミュレーション & 重力加速
     const gv = this.getGravityVec();
     const gAcc = this.gravityAccel;
-    const wallLimit = this.arenaSize - this.wallMargin;
+    const limitX = this.arenaWidth - this.wallMargin;
+    const limitY = this.arenaHeight - this.wallMargin;
 
-    for (const s of this.stones) {
+    for (let i = 0; i < this.stones.length; i++) {
+      const s = this.stones[i];
       if (!s.alive) continue;
 
       if (s.isMagic) {
-        if (s.gateTarget) {
-          const dir = this._v1.copy(s.gateTarget).sub(s.mesh.position);
-          const dist = dir.length();
-          if (dist > 0.01) {
-            dir.normalize();
-            s.vel.x += dir.x * 15 * dt;
-            s.vel.y += dir.y * 15 * dt;
+        // 魔力石: 最寄りのゲートへ強く引き寄せられる
+        let nearestGate = this.gates[0];
+        let minDist = Infinity;
+        for (const g of this.gates) {
+          const d = s.mesh.position.distanceTo(g.pos);
+          if (d < minDist) {
+            minDist = d;
+            nearestGate = g;
           }
         }
-        s.vel.multiplyScalar(0.995);
+        const dir = this._v1.copy(nearestGate.pos).sub(s.mesh.position).normalize();
+        s.vel.x += dir.x * 12 * dt;
+        s.vel.y += dir.y * 12 * dt;
+        // 重力も魔力石に作用（誘導難易度）
+        s.vel.x += gv.x * (gAcc * 0.4) * dt;
+        s.vel.y += gv.y * (gAcc * 0.4) * dt;
+        s.vel.multiplyScalar(0.98);
       } else {
+        // 通常の魔法石: 重力で加速
         s.vel.x += gv.x * gAcc * dt;
         s.vel.y += gv.y * gAcc * dt;
-        s.vel.multiplyScalar(0.998);
+        s.vel.multiplyScalar(0.992);
       }
 
       s.mesh.position.x += s.vel.x * dt;
       s.mesh.position.y += s.vel.y * dt;
-      s.mesh.position.z = 0;
 
-      if (!s.isMagic) {
-        s.mesh.rotation.x += dt * 1.5;
-        s.mesh.rotation.y += dt * 1.0;
-      } else {
-        s.mesh.rotation.x += dt * 4;
-        s.mesh.rotation.y += dt * 3;
-      }
+      // 回転演出
+      s.mesh.rotation.x += dt * (s.isMagic ? 4 : 1.5);
+      s.mesh.rotation.y += dt * (s.isMagic ? 3 : 2);
 
-      // Gate check
+      // ゲート判定（魔力石のみ通過して得点！）
       if (s.isMagic) {
-        let gateHit = false;
         for (const g of this.gates) {
           if (s.mesh.position.distanceTo(g.pos) < this.gateRadius) {
             this.score += 500;
             this.api.setScore(this.score);
-            this.killStone(s, 0);
-            gateHit = true;
-            try { this.api.sound.play('gate'); } catch (e) {}
+            s.alive = false;
+            this.scene.remove(s.mesh);
+            try { this.api.sound.play('coin'); } catch (e) {}
             break;
           }
         }
-        if (gateHit) continue;
-      } else {
-        let gateHit = false;
-        for (const g of this.gates) {
-          if (s.mesh.position.distanceTo(g.pos) < this.gateRadius) {
-            this.score += 100;
-            this.api.setScore(this.score);
-            this.killStone(s, 0);
-            gateHit = true;
-            try { this.api.sound.play('gate'); } catch (e) {}
-            break;
-          }
-        }
-        if (gateHit) continue;
+        if (!s.alive) continue;
       }
 
-      // Wall collision
-      if (Math.abs(s.mesh.position.x) > wallLimit) {
-        if (s.isMagic) {
-          this.killStone(s, -100);
-          continue;
-        }
-        s.mesh.position.x = (s.mesh.position.x > 0 ? 1 : -1) * wallLimit;
-        s.vel.x *= -this.bounceCoeff;
-        try { this.api.sound.play('bounce'); } catch (e) {}
+      // 壁との衝突判定
+      let hitWall = false;
+      if (Math.abs(s.mesh.position.x) > limitX) {
+        s.mesh.position.x = Math.sign(s.mesh.position.x) * limitX;
+        s.vel.x *= -0.7;
+        hitWall = true;
       }
-      if (s.alive && Math.abs(s.mesh.position.y) > wallLimit) {
+      if (Math.abs(s.mesh.position.y) > limitY) {
+        s.mesh.position.y = Math.sign(s.mesh.position.y) * limitY;
+        s.vel.y *= -0.7;
+        hitWall = true;
+      }
+
+      if (hitWall) {
         if (s.isMagic) {
-          this.killStone(s, -100);
-          continue;
+          // ルール: 魔力石が壁に衝突すると消滅し、ペナルティを受ける
+          s.alive = false;
+          this.scene.remove(s.mesh);
+          this.score = Math.max(0, this.score - 100);
+          this.api.setScore(this.score);
+          this.hp--;
+          try { this.api.sound.play('explosion'); } catch (e) {}
+        } else {
+          try { this.api.sound.play('bounce'); } catch (e) {}
         }
-        s.mesh.position.y = (s.mesh.position.y > 0 ? 1 : -1) * wallLimit;
-        s.vel.y *= -this.bounceCoeff;
-        try { this.api.sound.play('bounce'); } catch (e) {}
       }
     }
 
-    // Resonance: same-attr normal stones touching → magic stone
-    const removedSet = new Set();
+    // 魔法石の共鳴（同属性接触 → 魔力石に融合）
+    const merged = new Set();
     const newMagics = [];
 
     for (let i = 0; i < this.stones.length; i++) {
-      if (removedSet.has(i)) continue;
+      if (merged.has(i)) continue;
       const a = this.stones[i];
       if (!a.alive || a.isMagic) continue;
+
       for (let j = i + 1; j < this.stones.length; j++) {
-        if (removedSet.has(j)) continue;
+        if (merged.has(j)) continue;
         const b = this.stones[j];
         if (!b.alive || b.isMagic) continue;
+
         if (a.attr === b.attr) {
-          const d = a.mesh.position.distanceTo(b.mesh.position);
-          if (d < 0.65) {
-            removedSet.add(i);
-            removedSet.add(j);
+          const dist = a.mesh.position.distanceTo(b.mesh.position);
+          if (dist < 0.6) {
+            merged.add(i);
+            merged.add(j);
             newMagics.push({
-              pos: new T.Vector3(
-                (a.mesh.position.x + b.mesh.position.x) * 0.5,
-                (a.mesh.position.y + b.mesh.position.y) * 0.5,
-                0
-              ),
-              attr: a.attr
+              x: (a.mesh.position.x + b.mesh.position.x) * 0.5,
+              y: (a.mesh.position.y + b.mesh.position.y) * 0.5,
+              vx: (a.vel.x + b.vel.x) * 0.5,
+              vy: (a.vel.y + b.vel.y) * 0.5
             });
             break;
           }
@@ -1036,73 +1061,89 @@ const Game = {
       }
     }
 
-    const rmArr = [...removedSet].sort((a, b) => b - a);
-    for (const ridx of rmArr) {
-      this.stones[ridx].alive = false;
-      this.scene.remove(this.stones[ridx].mesh);
+    // 融合された石を削除
+    const removeIndices = [...merged].sort((a, b) => b - a);
+    for (const idx of removeIndices) {
+      this.stones[idx].alive = false;
+      this.scene.remove(this.stones[idx].mesh);
+      this.stones.splice(idx, 1);
     }
 
-    for (const nm of newMagics) {
-      const mesh = new T.Mesh(this.magicGeo, this.magicMat.clone());
-      mesh.position.copy(nm.pos);
+    // 魔力石の生成
+    for (const m of newMagics) {
+      const mesh = new T.Mesh(this.magicGeo, this.magicMat);
+      mesh.position.set(m.x, m.y, 0);
       this.scene.add(mesh);
-
-      let bestGate = this.gates[0], bestD = Infinity;
-      for (const g of this.gates) {
-        const d = mesh.position.distanceTo(g.pos);
-        if (d < bestD) { bestD = d; bestGate = g; }
-      }
-
       this.stones.push({
-        mesh, vel: new T.Vector3(0, 0, 0),
-        attr: nm.attr, isMagic: true,
-        gateTarget: bestGate.pos.clone(), alive: true
+        mesh,
+        vel: new T.Vector3(m.vx * 0.5, m.vy * 0.5, 0),
+        attr: -1,
+        isMagic: true,
+        alive: true
       });
-      this.resonanceTimer = 1.5;
-      try { this.api.sound.play('resonance'); } catch (e) {}
+      this.resonanceTimer = 1.2;
+      this.score += 50;
+      this.api.setScore(this.score);
+      try { this.api.sound.play('powerup'); } catch (e) {}
     }
 
-    // Clean dead from array
+    // 魔法石の補充（結界内に石が少なくなったら中央からペアで補充）
+    this.spawnTimer += dt;
+    const normalCount = this.stones.filter(s => s.alive && !s.isMagic).length;
+    if (normalCount <= 4 && this.spawnTimer > 2.0) {
+      this.spawnTimer = 0;
+      const randomAttr = Math.floor(Math.random() * 3);
+      this.spawnStone(-0.6, 0, randomAttr);
+      this.spawnStone(0.6, 0, randomAttr);
+    }
+
+    // 死亡した石の整理
     for (let i = this.stones.length - 1; i >= 0; i--) {
-      if (!this.stones[i].alive) this.stones.splice(i, 1);
+      if (!this.stones[i].alive) {
+        this.scene.remove(this.stones[i].mesh);
+        this.stones.splice(i, 1);
+      }
     }
 
-    // End conditions
+    // 終了条件
     if (this.timeLeft <= 0) {
       this.state = 'over';
       this.api.clear();
       return;
     }
-    if (this.stones.length === 0 && this.gracePeriod <= 0) {
+    if (this.hp <= 0) {
+      // 魔力石の全消滅ペナルティで終了
       this.state = 'over';
       this.api.gameOver();
       return;
     }
 
-    // HUD
-    const m = Math.floor(Math.max(0, this.timeLeft) / 60);
-    const sec = Math.floor(Math.max(0, this.timeLeft) % 60);
-    const gNames = ['↓', '→', '↑', '←'];
-    const cdStr = this.gravityCooldown > 0 ? `(${this.gravityCooldown.toFixed(1)})` : '';
-    let hudText = m + ':' + String(sec).padStart(2, '0') + ' ' + this.score + 'pt G:' + gNames[this.gravityDir] + cdStr + ' 石:' + this.stones.length;
-    if (this.resonanceTimer > 0) hudText = '共鳴! ' + hudText;
-    this.api.hud(hudText);
+    // 演出（ゲート回転 & 矢印脈動）
+    for (const g of this.gates) g.mesh.rotation.z += dt * 1.5;
+    const pulse = 1 + Math.sin(this.api.time * 6) * 0.12;
+    this.arrowGroup.scale.set(pulse, pulse, pulse);
 
-    // Animate
-    for (const g of this.gates) g.mesh.rotation.z += dt * 0.8;
-    const pulse = 1 + Math.sin(this.api.time * 6) * 0.15;
-    this.gravityArrow.scale.setScalar(pulse);
-    this.gravityArrowMat.emissiveIntensity = this.gravityCooldown > 0 ? 0.2 : 0.7;
+    // HUD 表示
+    const min = Math.floor(Math.max(0, this.timeLeft) / 60);
+    const sec = Math.floor(Math.max(0, this.timeLeft) % 60);
+    const gSymbols = ['↑', '→', '↓', '←'];
+    const timeStr = `${min}:${String(sec).padStart(2, '0')}`;
+    let hud = `TIME ${timeStr} | ${this.score}pt | 重力:${gSymbols[this.gravityDir]} | 魔力核: ${'★'.repeat(this.hp)}`;
+    if (this.resonanceTimer > 0) hud = `【共鳴発生！】 ` + hud;
+    this.api.hud(hud);
   },
 
   debug() {
-    if (!this.stones) {
-      return { player: null, enemies: null, hp: null, score: 0 };
+    let activePos = null;
+    if (this.activeStone && this.activeStone.alive) {
+      activePos = this.projectToScreen(this.activeStone.mesh);
+    } else if (this.stones && this.stones.length > 0) {
+      activePos = this.projectToScreen(this.stones[0].mesh);
     }
     return {
-      player: null,
-      enemies: this.stones.length,
-      hp: null,
+      player: activePos,
+      enemies: this.stones ? this.stones.length : null,
+      hp: this.hp,
       score: this.score || 0
     };
   }
