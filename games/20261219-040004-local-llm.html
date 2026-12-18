@@ -1,0 +1,1885 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>色取り街道：織り上げ競争</title>
+<link rel="icon" type="image/png" href="../favicon-96x96.png?v=6065284c" sizes="96x96" />
+<link rel="icon" type="image/svg+xml" href="../favicon.svg?v=6065284c" />
+<link rel="shortcut icon" href="../favicon.ico?v=6065284c" />
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png?v=6065284c" />
+<link rel="manifest" href="../site.webmanifest?v=6065284c" />
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#0b0d14;color:#eef;overflow:hidden;
+  font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:none}
+#screen{display:block;background:#000;touch-action:none;image-rendering:auto}
+#hud{position:absolute;left:0;right:0;top:6px;text-align:center;font-size:14px;font-weight:700;
+  text-shadow:0 1px 3px #000;pointer-events:none}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:rgba(5,6,12,.72);backdrop-filter:blur(2px);touch-action:none}
+#overlay.hidden{display:none}
+.panel{width:min(92%,420px);max-height:92%;overflow:auto;background:#151a2b;border:1px solid #2c3554;
+  border-radius:16px;padding:20px 18px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.panel h1{font-size:24px;margin-bottom:8px;letter-spacing:.02em}
+.panel h2{font-size:20px;margin-bottom:8px}
+.panel p{font-size:14px;line-height:1.6;color:#c9d0ea}
+.panel .box{margin:12px 0;padding:10px 12px;background:#0e1220;border-radius:10px;text-align:left}
+.panel .box b{display:block;font-size:12px;color:#8fa0d8;margin-bottom:4px}
+.panel ul{padding-left:1.2em;font-size:13px;line-height:1.6;color:#c9d0ea}
+.panel .score{font-size:40px;font-weight:800;margin:6px 0}
+.panel .best{font-size:13px;color:#8fa0d8}
+.btn{display:inline-block;margin:10px 6px 0;padding:12px 22px;border-radius:999px;border:0;
+  background:#5b7cff;color:#fff;font-size:16px;font-weight:700;cursor:pointer;text-decoration:none}
+.btn.sub{background:#2c3554}
+.blink{animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.35}}
+#pad{display:none;height:190px;flex:none;position:relative;touch-action:none}
+#pad.show{display:block}
+.pbtn{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;
+  background:rgba(120,140,220,.18);border:2px solid rgba(160,180,255,.35);color:#dfe6ff;
+  font-weight:800;font-size:18px;touch-action:none}
+.pbtn.on{background:rgba(120,150,255,.55)}
+.pbtn.dir{border-radius:14px;width:58px;height:58px;font-size:20px}
+.pbtn.act{width:78px;height:78px;font-size:15px;text-align:center;line-height:1.1;padding:4px}
+#stage.vpadOn{align-items:flex-start}
+#vpad{position:absolute;inset:0;touch-action:none}
+#vpad .vbase{position:absolute;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.6);background:rgba(30,40,80,.25);box-shadow:0 0 0 1px rgba(0,0,0,.25);pointer-events:none}
+#vpad .vbase.idle{opacity:.45}
+#vpad .vknob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;
+  background:rgba(255,255,255,.7);box-shadow:0 2px 8px rgba(0,0,0,.4);pointer-events:none}
+#vpad .vbtn{position:absolute;width:82px;height:82px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:rgba(30,40,80,.32);border:2px solid rgba(255,255,255,.65);color:#fff;font-weight:800;font-size:15px;line-height:1.1;
+  text-align:center;padding:4px;text-shadow:0 1px 3px #000;box-shadow:0 0 0 1px rgba(0,0,0,.25);pointer-events:none}
+#vpad .vbtn.b1{right:18px;bottom:28px}
+#vpad .vbtn.b2{right:112px;bottom:78px;width:70px;height:70px;font-size:14px}
+#vpad .vbtn.on{background:rgba(255,255,255,.5);color:#123}
+.panel .guide{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:4px 0 6px}
+.panel .gi{display:flex;flex-direction:column;align-items:center;font-size:12px;color:#dfe6ff;max-width:170px}
+.panel .gi span{margin-top:2px;text-align:center;line-height:1.35}
+#topbar{flex:none;height:38px;display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:0 8px}
+#topbar a,#topbar button{background:rgba(20,24,40,.7);border:1px solid #2c3554;color:#cfd7f5;font-size:13px;
+  padding:6px 10px;border-radius:999px;text-decoration:none;cursor:pointer}
+</style>
+
+</head>
+<body>
+<div id="app">
+<div id="topbar">
+    <button id="muteBtn" type="button" aria-label="音のオン・オフ">🔊</button>
+    <button id="pauseBtn" type="button" aria-label="一時停止">⏸</button>
+    <a href="../index.html">一覧</a>
+  </div>
+  <div id="stage">
+    <canvas id="screen"></canvas>
+    <div id="hud"></div>
+    <div id="overlay"></div>
+  </div>
+  <div id="pad"></div>
+</div>
+<script type="application/json" id="meta">{"id": "20261219-040004-local-llm", "title": "色取り街道：織り上げ競争", "summary": "和紙の街道がだんだん狭くなる中、五色の布地の上をスワイプで左右に移動しつつ布色のパターンを切り替えて駆け上がる着物の布子（ぬのご）の和風レース。同色の布地に長く乗るほど速度が上がり、色違いに触れると減速！幅が狭くなるほど「この色でここにいられるか」の判断がシビアになる。", "rules": ["布子は常に自動で上へ走る縦スクロールレース。5色の布地（藍・朱・藤・黄・苔）が模様のパターンで敷き詰められた街道を、3分のタイムリミット内にゴール（総走行距離15000px）まで駆け抜けろ！", "左右スワイプでレーン移動（5レーン中1レーン分移動）。スワイプの向き・距離に関係なく1レーン分だけ移動する。タップ（短押し）で布色を次の色に切り替える。", "布子の布色と乗っている布地が同色なら通常速度（150px/秒）。異色なら大幅減速（60px/秒）。異色→同色復帰時、0.5秒かけて150px/秒へ回復。", "布色の切り替えは「藍→朱→藤→黄→苔→藍」の順で1色だけ進む。現在の布色は画面下中央の円形インジケーターで表示。", "街道の両端から和紙のカーテンが迫り、遊べる幅が狭くなる。最小幅は3レーン分（180px）まで。", "同色の布地に連続で乗っていると「織り進み」ゲージが溜まり、3秒連続で「織り上げモード」入り（+50%速度=225px/秒、5秒間、触れた针障害物を破壊）。同色を離れるとゲージは0.3秒で0に戻る。", "2分以降、10秒ごとに布地グリッドのランダム20%のマスが他色に再染めされる。", "3分経過でゲームオーバー。「布ほつれ」判定：異色布地上に3秒以上連続で留まった時点でゲージリセット+減速中に表示が乱れる。"], "controls": {"スマホ": "左右スワイプでレーン移動（1レーン分）。タップ（短押し）で布色の次の色へ切り替え（藍→朱→藤→黄→苔→藍の循環）。", "PC": "左右矢印キーでレーン移動（1レーン分）。スペースキーで布色の次の色へ切り替え。"}, "cfg": {"mode": "2d", "w": 480, "h": 480, "scheme": "タップ/スワイプ", "buttons": [{"key": "A", "label": "A"}]}, "ui": {"pad": "floating", "guide": true}}</script>
+<script >
+"use strict";
+// ============================================================
+// ミニゲーム共通ランタイム（入力・画面サイズ・音・タイトル/結果画面）
+// ゲーム側は `const Game = { init(api), update(dt), draw(ctx) }` を定義するだけ。
+// ============================================================
+const META = JSON.parse(document.getElementById("meta").textContent);
+const CFG = META.cfg;                       // { mode:'2d'|'3d', w, h, scheme, buttons:[{key,label}] }
+// 画面まわりの設定（無い＝以前に作ったゲームなので、以前と同じ動き）
+const UI = Object.assign({ pad: "classic", guide: false, bg: "dark" }, META.ui || {});
+const IS_TOUCH = (window.matchMedia && matchMedia("(pointer: coarse)").matches) || ("ontouchstart" in window);
+const __G = (window.__GAME__ = { state: "boot", frame: 0, score: 0, errors: [], startedAt: 0, endedAt: 0, plays: 0 });
+window.addEventListener("error", (e) => __G.errors.push(String(e.message || e)));
+window.addEventListener("unhandledrejection", (e) => __G.errors.push(String(e.reason)));
+
+const $ = (id) => document.getElementById(id);
+const stage = $("stage"), canvas = $("screen"), overlay = $("overlay"), hudEl = $("hud"), padEl = $("pad");
+
+// ---------------- ユーティリティ ----------------
+const U = {
+  rand: (a = 0, b = 1) => a + Math.random() * (b - a),
+  randInt: (a, b) => Math.floor(a + Math.random() * (b - a + 1)),
+  choice: (arr) => arr[Math.floor(Math.random() * arr.length)],
+  clamp: (v, a, b) => (v < a ? a : v > b ? b : v),
+  lerp: (a, b, t) => a + (b - a) * t,
+  dist: (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1),
+  angle: (x1, y1, x2, y2) => Math.atan2(y2 - y1, x2 - x1),
+  rectHit: (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y,
+  circleHit: (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < (a.r + b.r) ** 2,
+  hsl: (h, s = 80, l = 60, a = 1) => `hsla(${h},${s}%,${l}%,${a})`,
+};
+
+// ---------------- 入力 ----------------
+// 押しっぱなし: left/right/up/down/a/b   押した瞬間: leftPressed ... aPressed/bPressed
+// pointer: {x,y,nx,ny,down,pressed,released,dx,dy}  (x,y はゲーム座標, nx,ny は -1..1)
+// swipe: 'left'|'right'|'up'|'down'|null （このフレームでスワイプがあった時だけ）
+// tap: このフレームで短いタップ/クリックがあったら true（pointer.x,y がその位置）
+const DIRS = ["left", "right", "up", "down"];
+const KEYMAP = {
+  ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
+  ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
+  KeyZ: "a", Space: "a", Enter: "a", KeyJ: "a", KeyX: "b", ShiftLeft: "b", ShiftRight: "b", KeyK: "b",
+};
+const Input = {
+  left: false, right: false, up: false, down: false, a: false, b: false,
+  leftPressed: false, rightPressed: false, upPressed: false, downPressed: false, aPressed: false, bPressed: false,
+  pointer: { x: 0, y: 0, nx: 0, ny: 0, down: false, pressed: false, released: false, dx: 0, dy: 0 },
+  swipe: null, tap: false, stick: { x: 0, y: 0 },
+  _key: {}, _pad: {}, _stick: null, _one: false, _prev: {}, _pulse: {}, _ptrPressed: false, _ptrReleased: false,
+  _dx: 0, _dy: 0, _swipe: null, _tap: false, _ignoreUntilUp: false,
+  _begin() {
+    for (const k of [...DIRS, "a", "b"]) {
+      const held = !!(this._key[k] || this._pad[k] || (k === "a" && this._one));
+      const pulse = !!this._pulse[k];
+      this[k] = held || pulse;
+      this[k + "Pressed"] = (held && !this._prev[k]) || pulse;
+      this._prev[k] = held;
+    }
+    this._pulse = {};
+    // stick: 仮想パッドのスティックの傾き（-1..1）。使っていないときは方向の押しっぱなしから作る
+    if (this._stick) { this.stick.x = this._stick.x; this.stick.y = this._stick.y; }
+    else {
+      let sx = (this.right ? 1 : 0) - (this.left ? 1 : 0), sy = (this.down ? 1 : 0) - (this.up ? 1 : 0);
+      if (sx && sy) { sx *= Math.SQRT1_2; sy *= Math.SQRT1_2; }
+      this.stick.x = sx; this.stick.y = sy;
+    }
+    const p = this.pointer;
+    p.pressed = this._ptrPressed; p.released = this._ptrReleased; p.dx = this._dx; p.dy = this._dy;
+    this.swipe = this._swipe; this.tap = this._tap;
+    this._ptrPressed = this._ptrReleased = false; this._dx = this._dy = 0; this._swipe = null; this._tap = false;
+  },
+  _clear() {
+    this._key = {}; this._pad = {}; this._stick = null; this.stick.x = this.stick.y = 0; this._one = false; this._pulse = {};
+    this._ptrPressed = this._ptrReleased = false; this._dx = this._dy = 0; this._swipe = null; this._tap = false;
+    this.pointer.down = false;
+    for (const k of [...DIRS, "a", "b"]) this._prev[k] = false;
+    this._ignoreUntilUp = true;
+    if (typeof __vpad !== "undefined" && __vpad) __vpad.reset();
+  },
+};
+
+window.addEventListener("keydown", (e) => {
+  if (e.code === "KeyP" || e.code === "Escape") { togglePause(); e.preventDefault(); return; }
+  if (e.code === "KeyM") { Sound.toggle(); return; }
+  const k = KEYMAP[e.code];
+  if (!k) return;
+  e.preventDefault();
+  Sound.unlock();
+  if (__G.state === "title" || __G.state === "over" || __G.state === "clear") {
+    if (k === "a" && !e.repeat && (__G.state === "title" || performance.now() - __G.endedAt > 700)) startGame();
+    return;
+  }
+  if (__G.paused) { if (k === "a" && !e.repeat) togglePause(false); return; }
+  Input._key[k] = true;
+});
+window.addEventListener("keyup", (e) => { const k = KEYMAP[e.code]; if (k) Input._key[k] = false; });
+window.addEventListener("blur", () => { Input._key = {}; });
+
+// ステージ上のポインタ（タッチ・マウス共通）
+let __viewRect = { left: 0, top: 0, width: 1, height: 1 };
+let __ptrStart = null;
+function __toGame(ev) {
+  const r = __viewRect;
+  const u = (ev.clientX - r.left) / r.width, v = (ev.clientY - r.top) / r.height;
+  return { x: u * __G.W, y: v * __G.H, nx: u * 2 - 1, ny: -(v * 2 - 1) };
+}
+let __activePtr = null;
+stage.addEventListener("pointerdown", (ev) => {
+  Sound.unlock();
+  if (__G.state !== "playing" || __G.paused) return;
+  if (__activePtr !== null && __activePtr !== ev.pointerId) return;
+  __activePtr = ev.pointerId;
+  try { stage.setPointerCapture(ev.pointerId); } catch (_) {}
+  Input._ignoreUntilUp = false;
+  const g = __toGame(ev);
+  Object.assign(Input.pointer, g, { down: true });
+  Input._ptrPressed = true;
+  __ptrStart = { x: ev.clientX, y: ev.clientY, t: performance.now(), gx: g.x, gy: g.y };
+  if (CFG.scheme === "ワンボタン") Input._one = true;
+  ev.preventDefault();
+});
+stage.addEventListener("pointermove", (ev) => {
+  if (ev.pointerId !== __activePtr) {
+    if (ev.pointerType === "mouse" && __activePtr === null) Object.assign(Input.pointer, __toGame(ev));
+    return;
+  }
+  const g = __toGame(ev);
+  Input._dx += g.x - Input.pointer.x; Input._dy += g.y - Input.pointer.y;
+  Object.assign(Input.pointer, g);
+});
+function __ptrEnd(ev) {
+  if (ev.pointerId !== __activePtr) return;
+  __activePtr = null;
+  Input.pointer.down = false;
+  Input._ptrReleased = true;
+  Input._one = false;
+  if (__ptrStart) {
+    const dx = ev.clientX - __ptrStart.x, dy = ev.clientY - __ptrStart.y;
+    const d = Math.hypot(dx, dy), dt = performance.now() - __ptrStart.t;
+    if (d > 28 && dt < 600) {
+      const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+      Input._swipe = dir;
+      if (CFG.scheme === "タップ/スワイプ") Input._pulse[dir] = true;
+    } else if (d <= 28 && dt < 500) {
+      Input._tap = true;
+      Input.pointer.x = __ptrStart.gx; Input.pointer.y = __ptrStart.gy;
+    }
+  }
+  __ptrStart = null;
+}
+stage.addEventListener("pointerup", __ptrEnd);
+stage.addEventListener("pointercancel", __ptrEnd);
+stage.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+document.addEventListener("gesturestart", (e) => e.preventDefault());
+document.addEventListener("dblclick", (e) => e.preventDefault());
+
+// 仮想パッド（タッチ端末 かつ 操作=仮想パッド のときだけ表示）
+function __buildPad() {
+  if (!(IS_TOUCH && CFG.scheme === "仮想パッド")) return;
+  if (UI.pad === "floating") return __buildFloatPad();
+  padEl.classList.add("show");
+  const dirs = [["up", "▲", 66, 14], ["left", "◀", 8, 72], ["right", "▶", 124, 72], ["down", "▼", 66, 130]];
+  let html = "";
+  for (const [k, s, x, y] of dirs) html += `<div class="pbtn dir" data-btn="${k}" style="left:${x + 10}px;top:${y - 6}px">${s}</div>`;
+  const btns = (CFG.buttons && CFG.buttons.length ? CFG.buttons : [{ key: "A", label: "A" }]).slice(0, 2);
+  btns.forEach((b, i) => {
+    const right = i === 0 ? 18 : 108, top = i === 0 ? 60 : 92;
+    html += `<div class="pbtn act" data-btn="${b.key.toLowerCase()}" style="right:${right}px;top:${top - 20}px">${b.label || b.key}</div>`;
+  });
+  padEl.innerHTML = html;
+  const owner = {};
+  const refresh = () => {
+    const on = {};
+    for (const id in owner) if (owner[id]) on[owner[id]] = true;
+    Input._pad = on;
+    padEl.querySelectorAll(".pbtn").forEach((el) => el.classList.toggle("on", !!on[el.dataset.btn]));
+  };
+  const hit = (ev) => {
+    const el = document.elementFromPoint(ev.clientX, ev.clientY);
+    return el && el.dataset && el.dataset.btn ? el.dataset.btn : null;
+  };
+  padEl.addEventListener("pointerdown", (ev) => {
+    Sound.unlock(); ev.preventDefault();
+    try { padEl.setPointerCapture(ev.pointerId); } catch (_) {}
+    if (__G.state !== "playing") { if (__G.state !== "boot") startGame(); return; }
+    if (__G.paused) { togglePause(false); return; }
+    owner[ev.pointerId] = hit(ev); refresh();
+  });
+  padEl.addEventListener("pointermove", (ev) => { if (ev.pointerId in owner) { owner[ev.pointerId] = hit(ev); refresh(); } });
+  const up = (ev) => { delete owner[ev.pointerId]; refresh(); };
+  padEl.addEventListener("pointerup", up);
+  padEl.addEventListener("pointercancel", up);
+}
+
+// 新しい仮想パッド：画面に半透明で重ねる。左半分のどこに指を置いてもそこがスティックの中心になり、右側はボタン
+let __vpad = null;
+function __buildFloatPad() {
+  stage.classList.add("vpadOn");
+  const vp = document.createElement("div");
+  vp.id = "vpad";
+  const btns = (CFG.buttons && CFG.buttons.length ? CFG.buttons : [{ key: "A", label: "A" }]).slice(0, 2);
+  vp.innerHTML = `<div class="vzone"></div><div class="vbase idle"><div class="vknob"></div></div>` +
+    btns.map((b, i) => `<div class="vbtn ${i ? "b2" : "b1"}" data-btn="${esc(b.key.toLowerCase())}">${esc(b.label || b.key)}</div>`).join("");
+  stage.insertBefore(vp, overlay);
+  const base = vp.querySelector(".vbase"), knob = vp.querySelector(".vknob");
+  const R = 48, DEAD = 0.3;
+  const st = { id: null, bx: 0, by: 0 }, owner = {};
+  const home = () => {
+    const r = vp.getBoundingClientRect();
+    return { x: Math.min(110, r.width * 0.25), y: r.height - Math.min(120, r.height * 0.2) };
+  };
+  const place = (bx, by, kx, ky) => {
+    base.style.left = bx + "px"; base.style.top = by + "px";
+    knob.style.transform = `translate(${kx}px,${ky}px)`;
+  };
+  const rest = () => { const h = home(); place(h.x, h.y, 0, 0); base.classList.add("idle"); };
+  const refresh = () => {
+    const on = {};
+    const sx = Input._stick ? Input._stick.x : 0, sy = Input._stick ? Input._stick.y : 0;
+    if (sx < -DEAD) on.left = true;
+    if (sx > DEAD) on.right = true;
+    if (sy < -DEAD) on.up = true;
+    if (sy > DEAD) on.down = true;
+    for (const id in owner) if (owner[id]) on[owner[id]] = true;
+    Input._pad = on;
+    vp.querySelectorAll(".vbtn").forEach((el) => el.classList.toggle("on", !!on[el.dataset.btn]));
+  };
+  // 右側に触れたら、いちばん近いボタン（多少ずれても押せる）
+  const nearest = (cx, cy) => {
+    let best = null, bd = 1e9;
+    vp.querySelectorAll(".vbtn").forEach((el) => {
+      const r = el.getBoundingClientRect(), d = Math.hypot(cx - (r.left + r.width / 2), cy - (r.top + r.height / 2));
+      if (d < bd) { bd = d; best = el.dataset.btn; }
+    });
+    return best;
+  };
+  const local = (ev) => { const r = vp.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top, w: r.width }; };
+  const moveStick = (x, y) => {
+    let dx = x - st.bx, dy = y - st.by;
+    const len = Math.hypot(dx, dy);
+    if (len > R) { st.bx += dx / len * (len - R); st.by += dy / len * (len - R); dx = x - st.bx; dy = y - st.by; }  // 中心が指についてくる
+    Input._stick = { x: U.clamp(dx / R, -1, 1), y: U.clamp(dy / R, -1, 1) };
+    place(st.bx, st.by, dx, dy);
+  };
+  vp.addEventListener("pointerdown", (ev) => {
+    Sound.unlock(); ev.preventDefault();
+    ev.stopPropagation();   // 下のゲーム画面に指を取られないように
+    if (__G.state !== "playing" || __G.paused) return;
+    try { vp.setPointerCapture(ev.pointerId); } catch (_) {}
+    const p = local(ev);
+    if (p.x < p.w * 0.5 && st.id === null) {
+      st.id = ev.pointerId; st.bx = p.x; st.by = p.y;
+      base.classList.remove("idle");
+      Input._stick = { x: 0, y: 0 };
+      place(p.x, p.y, 0, 0);
+    } else if (p.x >= p.w * 0.5) {
+      owner[ev.pointerId] = nearest(ev.clientX, ev.clientY);
+      if (owner[ev.pointerId]) Input._pulse[owner[ev.pointerId]] = true;   // ごく短いタップでも押したことにする
+    }
+    refresh();
+  });
+  vp.addEventListener("pointermove", (ev) => {
+    if (ev.pointerId === st.id) { const p = local(ev); moveStick(p.x, p.y); refresh(); }
+    else if (ev.pointerId in owner) { owner[ev.pointerId] = nearest(ev.clientX, ev.clientY); refresh(); }
+  });
+  const up = (ev) => {
+    if (ev.pointerId === st.id) { st.id = null; Input._stick = null; rest(); }
+    delete owner[ev.pointerId];
+    refresh();
+  };
+  vp.addEventListener("pointerup", up);
+  vp.addEventListener("pointercancel", up);
+  window.addEventListener("resize", () => setTimeout(() => { if (st.id === null) rest(); }, 60));
+  __vpad = { vp, home, reset: () => { st.id = null; for (const k in owner) delete owner[k]; rest(); refresh(); } };
+  rest();
+}
+// 自動テスト用：仮想パッドの各方向・ボタンを押すときの、指を置く位置（x, y）とずらす先（mx, my）
+__G.padPoints = function () {
+  const pt = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  if (__vpad) {
+    const r = __vpad.vp.getBoundingClientRect(), h = __vpad.home(), x = r.left + h.x, y = r.top + h.y, d = 40;
+    const out = [["left", -d, 0], ["right", d, 0], ["up", 0, -d], ["down", 0, d]].map(([k, dx, dy]) => ({ k, x, y, mx: x + dx, my: y + dy }));
+    __vpad.vp.querySelectorAll(".vbtn").forEach((el) => { const p = pt(el); out.push({ k: el.dataset.btn, x: p.x, y: p.y, mx: p.x, my: p.y }); });
+    return out;
+  }
+  return [...document.querySelectorAll("#pad .pbtn")].map((el) => { const p = pt(el); return { k: el.dataset.btn, x: p.x, y: p.y, mx: p.x, my: p.y }; });
+};
+
+// ---------------- 音（Web Audio で合成。外部ファイル不要） ----------------
+const Sound = {
+  ctx: null, muted: false,
+  unlock() {
+    if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return; }
+    try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { this.ctx = null; }
+  },
+  toggle() {
+    this.muted = !this.muted;
+    $("muteBtn").textContent = this.muted ? "🔇" : "🔊";
+    try { localStorage.setItem("mgf:mute", this.muted ? "1" : "0"); } catch (_) {}
+  },
+  // tone(周波数Hz, 長さ秒, 波形, 音量0-1, 終わりの周波数)
+  tone(freq = 440, dur = 0.1, type = "square", vol = 0.15, slideTo = null) {
+    if (!this.ctx || this.muted) return;
+    try {
+      const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g).connect(this.ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+    } catch (_) {}
+  },
+  noise(dur = 0.2, vol = 0.2) {
+    if (!this.ctx || this.muted) return;
+    try {
+      const n = Math.floor(this.ctx.sampleRate * dur), buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
+      const d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); g.gain.value = vol;
+      s.buffer = buf; s.connect(g).connect(this.ctx.destination); s.start();
+    } catch (_) {}
+  },
+  // 用意済みの効果音: shot hit explode jump coin powerup hurt select clear over
+  play(name) {
+    const P = {
+      shot: () => this.tone(880, 0.07, "square", 0.08, 440),
+      hit: () => this.tone(220, 0.08, "square", 0.12, 110),
+      explode: () => this.noise(0.35, 0.25),
+      jump: () => this.tone(300, 0.15, "triangle", 0.18, 700),
+      coin: () => { this.tone(988, 0.06, "square", 0.1); setTimeout(() => this.tone(1319, 0.12, "square", 0.1), 60); },
+      powerup: () => this.tone(400, 0.3, "triangle", 0.18, 1200),
+      hurt: () => this.tone(200, 0.25, "sawtooth", 0.15, 60),
+      select: () => this.tone(660, 0.05, "square", 0.08),
+      clear: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.tone(f, 0.18, "triangle", 0.18), i * 110)),
+      over: () => [392, 330, 262].forEach((f, i) => setTimeout(() => this.tone(f, 0.25, "triangle", 0.18), i * 180)),
+    };
+    (P[name] || P.select)();
+  },
+};
+try { if (localStorage.getItem("mgf:mute") === "1") Sound.toggle(); } catch (_) {}
+
+// ---------------- 画面サイズ ----------------
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+let ctx2d = null, R3 = null;
+function __layout() {
+  const sw = stage.clientWidth, sh = stage.clientHeight;
+  if (CFG.mode === "3d") {
+    const ar = CFG.w / CFG.h;
+    let w = sw, h = sw / ar;
+    if (h > sh) { h = sh; w = sh * ar; }
+    canvas.style.width = w + "px"; canvas.style.height = h + "px";
+    __G.W = CFG.w; __G.H = CFG.h;
+    if (R3) { R3.renderer.setSize(w, h, false); if (api.camera && api.camera.isPerspectiveCamera) { api.camera.aspect = ar; api.camera.updateProjectionMatrix(); } }
+  } else {
+    const s = Math.min(sw / CFG.w, sh / CFG.h);
+    canvas.style.width = CFG.w * s + "px"; canvas.style.height = CFG.h * s + "px";
+    canvas.width = Math.round(CFG.w * s * DPR); canvas.height = Math.round(CFG.h * s * DPR);
+    __G.W = CFG.w; __G.H = CFG.h;
+    if (ctx2d) { ctx2d.setTransform(canvas.width / CFG.w, 0, 0, canvas.height / CFG.h, 0, 0); ctx2d.imageSmoothingEnabled = true; }
+  }
+  __viewRect = canvas.getBoundingClientRect();
+}
+window.addEventListener("resize", () => setTimeout(__layout, 50));
+window.addEventListener("orientationchange", () => setTimeout(__layout, 200));
+
+// ---------------- ゲームに渡す api ----------------
+const api = {
+  W: CFG.w, H: CFG.h, input: Input, sound: Sound, util: U, isTouch: IS_TOUCH,
+  ctx: null,                               // 2D: CanvasRenderingContext2D
+  THREE: null, scene: null, camera: null, renderer: null,   // 3D のみ
+  time: 0,                                 // プレイ開始からの秒数
+  get score() { return __G.score; },
+  setScore(n) { __G.score = Math.floor(n) || 0; },
+  addScore(n) { __G.score = Math.floor(__G.score + n) || 0; },
+  gameOver() { __endGame("over"); },
+  clear() { __endGame("clear"); },
+  hud(text) { hudEl.textContent = text == null ? "" : String(text); },
+};
+
+// ---------------- 画面（タイトル / 結果 / 一時停止） ----------------
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function __best() { try { return +localStorage.getItem("mgf:best:" + META.id) || 0; } catch (_) { return 0; } }
+function __saveBest(s) { try { if (s > __best()) localStorage.setItem("mgf:best:" + META.id, s); } catch (_) {} }
+const START_HINT = IS_TOUCH ? "画面をタップしてスタート" : "クリック / スペースキーでスタート";
+
+// タイトル画面の、図つきの操作案内（操作タイプごと）
+const __FINGER = `<circle cx="0" cy="0" r="9" fill="#ffd27a" stroke="#7a5200" stroke-width="2"/>`;
+function __guideHtml() {
+  const sc = CFG.scheme, svg = (body) => `<svg viewBox="0 0 120 70" width="120" height="70" aria-hidden="true">${body}</svg>`;
+  const scr = `<rect x="3" y="3" width="114" height="64" rx="8" fill="#1d2440" stroke="#4a5785" stroke-width="2"/>`;
+  let items = [];
+  if (!IS_TOUCH) {
+    const key = (x, y, t, w = 22) => `<rect x="${x}" y="${y}" width="${w}" height="20" rx="4" fill="#26304f" stroke="#8fa0d8"/><text x="${x + w / 2}" y="${y + 14}" font-size="11" fill="#eef" text-anchor="middle">${t}</text>`;
+    if (sc === "ワンボタン") items = [[svg(key(30, 25, "スペース", 60)), "スペース / クリック"]];
+    else if (sc === "ドラッグ") items = [[svg(scr + `<path d="M30 50 C50 20 70 50 90 22" stroke="#9fd" stroke-width="3" fill="none" stroke-dasharray="5 4"/>` + `<g transform="translate(90 22)">${__FINGER}</g>`), "押したまま動かす（ドラッグ）"], [svg(key(49, 8, "▲") + key(25, 32, "◀") + key(49, 32, "▼") + key(73, 32, "▶")), "矢印キーでも動く"]];
+    else if (sc === "タップ/スワイプ") items = [[svg(key(49, 8, "▲") + key(25, 32, "◀") + key(49, 32, "▼") + key(73, 32, "▶")), "矢印キー＝払う方向"], [svg(scr + `<g transform="translate(60 35)">${__FINGER}</g>`), "クリック＝タップ"]];
+    else items = [[svg(key(26, 8, "▲") + key(2, 32, "◀") + key(26, 32, "▼") + key(50, 32, "▶") + key(86, 14, "Z") + key(86, 40, "X")), "矢印キーで移動・Z / X でボタン"]];
+  } else if (sc === "ワンボタン") {
+    items = [[svg(scr + `<circle cx="60" cy="35" r="16" fill="none" stroke="#9fd" stroke-width="2"><animate attributeName="r" values="10;22;10" dur="1.2s" repeatCount="indefinite"/></circle><g transform="translate(60 35)">${__FINGER}</g>`), "画面のどこでも タップ／長押し"]];
+  } else if (sc === "ドラッグ") {
+    items = [[svg(scr + `<path d="M25 52 C45 18 75 54 95 22" stroke="#9fd" stroke-width="3" fill="none" stroke-dasharray="5 4"/><g>${__FINGER}<animateMotion dur="2s" repeatCount="indefinite" path="M25 52 C45 18 75 54 95 22"/></g>`), "指を置いたまま 動かす（ドラッグ）"]];
+  } else if (sc === "タップ/スワイプ") {
+    items = [[svg(scr + `<circle cx="60" cy="35" r="14" fill="none" stroke="#9fd" stroke-width="2"/><g transform="translate(60 35)">${__FINGER}</g>`), "タップ＝軽く触る"],
+             [svg(scr + `<path d="M28 35 H88" stroke="#9fd" stroke-width="4"/><path d="M86 28 L99 35 L86 42 z" fill="#9fd"/><g>${__FINGER}<animateMotion dur="1.1s" repeatCount="indefinite" keyTimes="0;0.4;1" keyPoints="0;1;1" path="M24 35 H68"/></g>`), "スワイプ＝さっと払う（1回で1回動く）"]];
+  } else {
+    const fl = UI.pad === "floating";
+    items = [[svg(scr + (fl ? `<line x1="60" y1="4" x2="60" y2="66" stroke="#4a5785" stroke-dasharray="3 3"/><circle cx="32" cy="38" r="16" fill="none" stroke="#9fd" stroke-width="2"/><g transform="translate(40 34)">${__FINGER}</g><circle cx="94" cy="46" r="11" fill="#2b3a70" stroke="#cfe" stroke-width="2"/><text x="94" y="50" font-size="10" fill="#fff" text-anchor="middle">A</text>`
+      : `<text x="30" y="44" font-size="22" fill="#9fd" text-anchor="middle">✚</text><circle cx="90" cy="38" r="11" fill="#2b3a70" stroke="#cfe" stroke-width="2"/><text x="90" y="42" font-size="10" fill="#fff" text-anchor="middle">A</text>`)),
+      fl ? "左半分を指でなぞって移動・右下のボタン" : "下の十字キーで移動・右のボタン"]];
+  }
+  return `<div class="guide">${items.map(([g, t]) => `<div class="gi">${g}<span>${esc(t)}</span></div>`).join("")}</div>`;
+}
+function __showTitle() {
+  const ctl = (META.controls || {})[IS_TOUCH ? "スマホ" : "PC"] || "";
+  const rules = (META.rules || []).map((r) => `<li>${esc(r)}</li>`).join("");
+  overlay.innerHTML = `<div class="panel">
+    <h1>${esc(META.title)}</h1><p>${esc(META.summary)}</p>
+    <div class="box"><b>ルール</b><ul>${rules}</ul></div>
+    <div class="box"><b>操作（${IS_TOUCH ? "スマホ" : "PC"}）</b>${UI.guide ? __guideHtml() : ""}<p>${esc(ctl)}</p></div>
+    ${__best() ? `<p class="best">ベスト: ${__best()}</p>` : ""}
+    <p class="blink" style="margin-top:10px;font-weight:700">${START_HINT}</p></div>`;
+  overlay.classList.remove("hidden");
+  __G.state = "title";
+}
+function __showResult(kind) {
+  const best = __best();
+  overlay.innerHTML = `<div class="panel">
+    <h2>${kind === "clear" ? "クリア！" : "ゲームオーバー"}</h2>
+    <div class="score">${__G.score}</div>
+    <p class="best">ベスト: ${best}</p>
+    <div><button class="btn" id="retryBtn" type="button">もう一度</button>
+    <a class="btn sub" href="../index.html">一覧へ</a></div></div>`;
+  overlay.classList.remove("hidden");
+  $("retryBtn").addEventListener("click", (e) => { e.stopPropagation(); startGame(); });
+}
+overlay.addEventListener("pointerup", (ev) => {
+  if (ev.target.closest && ev.target.closest("a,button")) return;
+  Sound.unlock();
+  if (__G.state === "title") startGame();
+  else if (__G.paused) togglePause(false);
+});
+
+function togglePause(force) {
+  if (__G.state !== "playing") return;
+  const p = typeof force === "boolean" ? force : !__G.paused;
+  __G.paused = p;
+  if (p) {
+    overlay.innerHTML = `<div class="panel"><h2>一時停止中</h2><p class="blink">${IS_TOUCH ? "タップで再開" : "クリック / スペースで再開"}</p></div>`;
+    overlay.classList.remove("hidden");
+    Input._clear();
+  } else {
+    overlay.classList.add("hidden");
+    __last = performance.now();
+  }
+}
+$("pauseBtn").addEventListener("click", (e) => { e.stopPropagation(); togglePause(); });
+$("muteBtn").addEventListener("click", (e) => { e.stopPropagation(); Sound.unlock(); Sound.toggle(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) togglePause(true); });
+
+// ---------------- 進行 ----------------
+let GAME = null, __last = 0;
+function __fail(where, e) {
+  console.error(e);
+  __G.errors.push(`${where}: ${e && e.message ? e.message : e}`);
+  __G.state = "error";
+  overlay.innerHTML = `<div class="panel"><h2>エラーが発生しました</h2><p>${esc(e && e.message ? e.message : e)}</p></div>`;
+  overlay.classList.remove("hidden");
+}
+function __init3D() {
+  if (R3) return;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(DPR);
+  R3 = { renderer };
+  api.THREE = THREE; api.renderer = renderer;
+}
+function startGame() {
+  if (!GAME) return;
+  Input._clear();
+  __G.score = 0; __G.frame = 0; __G.paused = false; __G.plays++;
+  api.time = 0; api.hud("");
+  if (CFG.mode === "3d") {
+    api.scene = new THREE.Scene();
+    api.camera = new THREE.PerspectiveCamera(60, CFG.w / CFG.h, 0.1, 1000);
+    // 3D の位置を、画面上の位置（論理解像度の座標。右と下が＋）にする（v26。debug() で自機の位置を返すのに使う）
+    api.toScreen = function (p) {
+      const v = new THREE.Vector3();
+      if (p && p.isObject3D) p.getWorldPosition(v); else v.set((p && p.x) || 0, (p && p.y) || 0, (p && p.z) || 0);
+      v.project(api.camera);
+      return { x: (v.x + 1) / 2 * CFG.w, y: (1 - v.y) / 2 * CFG.h };
+    };
+    api.camera.position.set(0, 5, 10); api.camera.lookAt(0, 0, 0);
+  }
+  try { GAME.init(api); } catch (e) { return __fail("init", e); }
+  __layout();
+  overlay.classList.add("hidden");
+  __G.state = "playing"; __G.startedAt = performance.now();
+  __last = performance.now();
+}
+function __endGame(kind) {
+  if (__G.state !== "playing") return;
+  __G.state = kind; __G.endedAt = performance.now();
+  __saveBest(__G.score);
+  Sound.play(kind === "clear" ? "clear" : "over");
+  setTimeout(() => __showResult(kind), 500);
+}
+function __frame(now) {
+  requestAnimationFrame(__frame);
+  if (__G.state !== "playing" || __G.paused) {
+    if (CFG.mode === "3d" && R3 && api.scene && api.camera && !__G.noDraw) R3.renderer.render(api.scene, api.camera);
+    return;
+  }
+  const dt = Math.min(0.05, Math.max(0, (now - __last) / 1000));
+  __last = now;
+  api.time += dt;
+  try {
+    Input._begin();
+    GAME.update(dt);
+    if (__G.state === "error") return;
+    if (__G.noDraw) { /* 自動テストで長い時間を早送りするときは描画を省く */ }
+    else if (CFG.mode === "3d") R3.renderer.render(api.scene, api.camera);
+    else if (GAME.draw) { ctx2d.save(); GAME.draw(ctx2d); ctx2d.restore(); }
+    __G.frame++;
+    if (!Number.isFinite(__G.score)) throw new Error("score が数値ではありません");
+  } catch (e) { __fail("update/draw", e); }
+}
+// 自動テスト用：ゲーム内の経過時間（api.time）を進める。時間で出てくるボスや終盤の展開を、すぐ確かめるため。
+// adjust（{"t": 30, "state.timeLeft": -30} など）で、ゲームが自分で数えている時計も一緒に進められる
+__G.warp = function (sec, adjust) {
+  if (__G.state !== "playing") return null;
+  api.time += Math.max(0, +sec || 0);
+  for (const path in adjust || {}) {
+    const [a, b] = path.split(".");
+    const o = b ? GAME[a] : GAME, key = b || a;
+    if (o && typeof o[key] === "number") o[key] += +adjust[path] || 0;
+  }
+  return api.time;
+};
+// 自動テスト用：Game の数値の項目（1 段下のふつうのオブジェクトの中も）を集める。自分で数えている時計を見つけるため
+__G.clockFields = function () {
+  const out = { __time: api.time };
+  if (!GAME) return out;
+  for (const k of Object.keys(GAME).slice(0, 200)) {
+    const v = GAME[k];
+    if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
+    else if (v && typeof v === "object" && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype && v !== api) {
+      for (const k2 of Object.keys(v).slice(0, 40)) {
+        const v2 = v[k2];
+        if (typeof v2 === "number" && Number.isFinite(v2)) out[k + "." + k2] = v2;
+      }
+    }
+  }
+  return out;
+};
+// 自動テスト用：ゲームが自分の様子を返す debug()（v26。書かれていなければ null）。自機の位置・敵の数などを確かめるのに使う
+__G.debug = function () {
+  if (!GAME || typeof GAME.debug !== "function") return null;
+  try {
+    const d = GAME.debug();
+    return d && typeof d === "object" ? JSON.parse(JSON.stringify(d)) : { error: "debug() がオブジェクトを返さない" };
+  } catch (e) { return { error: String(e && e.message ? e.message : e) }; }
+};
+// 自動テスト用：ゲームの状態（Game の変数）を短い文字列に要約する。操作したときとしないときの違いを比べるのに使う
+__G.peek = function () {
+  const seen = new WeakSet(); let n = 0;
+  const walk = (v, d) => {
+    if (++n > 5000 || v === null || v === undefined) return null;
+    const t = typeof v;
+    if (t === "number") return Number.isFinite(v) ? Math.round(v * 1000) / 1000 : String(v);
+    if (t === "string") return v.length > 60 ? v.slice(0, 60) : v;
+    if (t === "boolean") return v;
+    if (t !== "object" || d > 4 || seen.has(v)) return null;
+    seen.add(v);
+    if (v === api || v === Input || v === Sound || v === U || (typeof Node !== "undefined" && v instanceof Node) || ArrayBuffer.isView(v)) return null;
+    if (v.isObject3D) return [walk(v.position, d + 1), walk(v.rotation && { x: v.rotation.x, y: v.rotation.y, z: v.rotation.z }, d + 1), v.visible, v.children ? v.children.length : 0];
+    if (v.isVector2 || v.isVector3) return [v.x, v.y, v.z].map((x) => walk(x, d + 1));
+    if (Array.isArray(v)) return [v.length].concat(v.slice(0, 40).map((x) => walk(x, d + 1)));
+    if (v instanceof Map || v instanceof Set) return [v.size];
+    const o = {};
+    for (const k of Object.keys(v).slice(0, 60)) o[k] = walk(v[k], d + 1);
+    return o;
+  };
+  let s;
+  try { s = JSON.stringify(walk(GAME, 0)); } catch (_) { s = ""; }
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(16) + ":" + s.length;
+};
+function __boot(game) {
+  GAME = game;
+  if (!GAME || typeof GAME.init !== "function" || typeof GAME.update !== "function") {
+    return __fail("boot", new Error("Game オブジェクト（init / update）が定義されていません"));
+  }
+  try {
+    if (CFG.mode === "3d") { __init3D(); }
+    else { ctx2d = canvas.getContext("2d"); api.ctx = ctx2d; }
+  } catch (e) { return __fail("boot", e); }
+  __buildPad();
+  __layout();
+  if (UI.bg === "light") canvas.style.background = "#dfe8f3";
+  if (CFG.mode !== "3d") { ctx2d.fillStyle = UI.bg === "light" ? "#dfe8f3" : "#000"; ctx2d.fillRect(0, 0, CFG.w, CFG.h); }
+  __showTitle();
+  requestAnimationFrame(__frame);
+}
+
+// ===== ここからゲーム固有のコード =====
+const Game = {
+  init(api) {
+    this.api = api;
+    this.W = api.W || 480;
+    this.H = api.H || 480;
+
+    // 5色の藍染絵馬（高明・高採度の染色色）
+    this.COL = ['#2E6FB7', '#D8402F', '#9257C4', '#E0A317', '#4F9440'];
+    this.DK  = ['#173F6E', '#8E2115', '#5A2E80', '#9A6B0C', '#2C5A22'];
+    this.LT  = ['#BBD8F2', '#F7B6A9', '#D9BFF0', '#F9DE9B', '#B9DFA6'];
+    this.NM  = ['藍', '朱', '藤', '黄', '苔'];
+    this.INK = '#33302A';
+    this.PAP = '#F4EDDD';
+    this.TAT = '#D8CCAE';
+    this.LANEW = 60;
+    this.ROADX = 90;
+    this.ROADW = 300;
+    this.PY = 400;
+    this.GOAL = 15000;
+    this.MAXT = 180;
+    this.CURMAX = 60;   // 両端とも最大60px → 最小幅180px（3レーン）
+    this.HUDH = 64;
+
+    this.lane = 2;
+    this.effLane = 2;
+    this.pushed = false;
+    this.playerX = this.laneX(2);
+    this.colorIdx = 0;
+    this.scrollY = 0;
+    this.speed = 150;
+    this.rows = [];
+    this.baseRow = -4;
+    this.gauge = 0;
+    this.weaveT = 0;
+    this.weaveMode = 0;
+    this.recoverT = 0;
+    this.misT = 0;
+    this.curL = 0;
+    this.curR = 0;
+    this.needles = [];
+    this.parts = [];
+    this.hp = 3;
+    this.invuln = 0;
+    this.stage = 0;
+    this.stageFlash = 0;
+    this.recolT = 10;
+    this.glitch = 0;
+    this.ended = false;
+    this.same = false;
+    this.prevSame = false;
+    this.spawnT = 3.0;
+    this.bonus = 0;
+    this.score = 0;
+    this.time = 0;
+    this.shake = 0;
+    this.flash = 0;
+    this.bob = 0;
+    this.tones = [];
+    this.lastNeedleLane = -1;
+
+    this.paper = [];
+    for (let i = 0; i < 46; i++) {
+      this.paper.push({
+        x: Math.random() * this.W,
+        y: Math.random() * this.H,
+        l: 6 + Math.random() * 26,
+        a: (Math.random() - 0.5) * 0.7,
+        al: 0.05 + Math.random() * 0.07
+      });
+    }
+
+    this.ensureRows();
+  },
+
+  // ---------- helpers ----------
+  laneX(i) { return this.ROADX + this.LANEW * i + this.LANEW / 2; },
+
+  activeRange() {
+    const left = this.ROADX + this.curL;
+    const right = this.ROADX + this.ROADW - this.curR;
+    let lo = -1, hi = -1;
+    for (let i = 0; i < 5; i++) {
+      const c = this.laneX(i);
+      if (c >= left && c <= right) {
+        if (lo < 0) lo = i;
+        hi = i;
+      }
+    }
+    if (lo < 0) { lo = 2; hi = 2; }
+    if (hi - lo < 2) {
+      const c = Math.round((lo + hi) / 2);
+      lo = c - 1; hi = c + 1;
+      if (lo < 0) { lo = 0; hi = 2; }
+      if (hi > 4) { hi = 4; lo = 2; }
+    }
+    if (lo < 0) lo = 0;
+    if (hi > 4) hi = 4;
+    if (hi < lo) { lo = 1; hi = 3; }
+    return [lo, hi];
+  },
+
+  // 和紙カーテン：25秒からゆっくり迫り、22秒周期で「開く／迫る」を繰り返す。
+  // 左右位相をずらすので4レーン・5レーンの窓が必ずできる（レーン固定を防ぐ）。
+  curtainTarget(t) {
+    if (t < 25) return [0, 0];
+    const tt = t - 25;
+    const base = Math.min(1, tt / 150);
+    const bl = 0.5 - 0.5 * Math.cos(tt * Math.PI * 2 / 22);
+    const br = 0.5 - 0.5 * Math.cos((tt + 11) * Math.PI * 2 / 22);
+    let a = base * (0.30 + 0.70 * bl);
+    let b = base * (0.30 + 0.70 * br);
+    if (a > 1) a = 1; if (a < 0) a = 0;
+    if (b > 1) b = 1; if (b < 0) b = 0;
+    return [a * this.CURMAX, b * this.CURMAX];
+  },
+
+  genRow() {
+    const prev = this.rows.length ? this.rows[this.rows.length - 1] : null;
+    const row = [];
+    for (let c = 0; c < 5; c++) {
+      if (prev && Math.random() < 0.35) row[c] = prev[c];
+      else if (prev && Math.random() < 0.45) row[c] = prev[(Math.random() * 5) | 0];
+      else row[c] = (Math.random() * 5) | 0;
+    }
+    return row;
+  },
+
+  ensureRows() {
+    let guard = 0;
+    while (guard++ < 80) {
+      const need = Math.floor((this.scrollY + 900) / 60);
+      if (this.baseRow + this.rows.length > need) break;
+      this.rows.push(this.genRow());
+    }
+    let g2 = 0;
+    while (g2++ < 80) {
+      const firstVisible = Math.floor((this.scrollY - 200) / 60);
+      if (this.baseRow <= firstVisible) break;
+      this.rows.shift();
+      this.baseRow++;
+    }
+  },
+
+  rowAt(wy) {
+    const r = Math.floor(wy / 60);
+    const i = r - this.baseRow;
+    if (i < 0 || i >= this.rows.length) return null;
+    return this.rows[i];
+  },
+
+  queueTone(f, s, ty, v, sl, d) {
+    if (this.tones.length > 24) return;
+    this.tones.push({ t: d || 0, f: f, s: s, ty: ty, v: v, sl: sl });
+  },
+
+  burst(x, y, col, n, spd) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = spd * (0.35 + Math.random() * 0.8);
+      this.parts.push({
+        x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 30,
+        life: 0.5 + Math.random() * 0.4, max: 0.9, col: col, s: 2 + Math.random() * 3, g: 260
+      });
+    }
+  },
+
+  confetti(n) {
+    for (let i = 0; i < n; i++) {
+      this.parts.push({
+        x: Math.random() * this.W, y: -10 - Math.random() * 60,
+        vx: (Math.random() - 0.5) * 60, vy: 60 + Math.random() * 120,
+        life: 2.2, max: 2.2,
+        col: this.COL[(Math.random() * 5) | 0], s: 3 + Math.random() * 4, g: 40
+      });
+    }
+  },
+
+  finish(kind) {
+    if (this.ended) return;
+    this.ended = true;
+    this.setFinalScore();
+    if (kind === 'clear') { this.api.sound.play('clear'); this.api.clear(); }
+    else { this.api.sound.play('over'); this.api.gameOver(); }
+  },
+
+  setFinalScore() {
+    const tb = Math.max(0, Math.floor((this.MAXT - this.time) * 20));
+    this.score = Math.floor(this.scrollY) + this.bonus + (this.ended ? tb : 0);
+    if (this.api) this.api.setScore(this.score);
+  },
+
+  // ---------- update ----------
+  update(dt) {
+    if (!this.api) return;
+    const api = this.api;
+    if (dt > 0.05) dt = 0.05;
+    if (dt < 0) dt = 0;
+
+    for (let i = this.tones.length - 1; i >= 0; i--) {
+      const q = this.tones[i];
+      q.t -= dt;
+      if (q.t <= 0) { api.sound.tone(q.f, q.s, q.ty, q.v, q.sl); this.tones.splice(i, 1); }
+    }
+
+    if (this.ended) { this.updateParts(dt); return; }
+
+    this.time += dt;
+    if (this.invuln > 0) this.invuln -= dt;
+    if (this.glitch > 0) this.glitch -= dt;
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - 22 * dt);
+    if (this.flash > 0) this.flash -= dt;
+    if (this.stageFlash > 0) this.stageFlash -= dt;
+    this.bob += dt * (2 + this.speed / 60);
+
+    const inp = api.input;
+    if (inp) this.handleInput(inp);
+
+    // ---- curtain（なめらかに追従させる）----
+    const ct = this.curtainTarget(this.time);
+    const k = Math.min(1, dt * 2.5);
+    this.curL += (ct[0] - this.curL) * k;
+    this.curR += (ct[1] - this.curR) * k;
+    if (this.curL < 0) this.curL = 0;
+    if (this.curR < 0) this.curR = 0;
+
+    // ---- active lanes / push-back ----
+    const ar = this.activeRange();
+    let eff = this.lane;
+    if (eff < ar[0]) eff = ar[0];
+    if (eff > ar[1]) eff = ar[1];
+    this.effLane = eff;
+    this.pushed = (eff !== this.lane);
+    const tx = this.laneX(eff);
+    this.playerX += (tx - this.playerX) * Math.min(1, dt * 14);
+
+    // ---- colour match ----
+    const row = this.rowAt(this.scrollY);
+    const match = !!(row && row[eff] === this.colorIdx);
+    this.same = match && !this.pushed;
+    if (this.same && !this.prevSame) {
+      this.recoverT = 0.5;
+      this.api.sound.tone(1320, 0.18, 'sine', 0.13, 1180);
+      this.api.sound.tone(1980, 0.12, 'sine', 0.06, 1760, 0.03);
+    }
+    if (!this.same) this.recoverT = 0;
+    this.prevSame = this.same;
+
+    // ---- weave gauge ----
+    if (this.weaveMode > 0) {
+      this.weaveMode -= dt;
+      this.gauge = Math.max(0, this.weaveMode / 5);
+      if (this.weaveMode <= 0) { this.weaveMode = 0; this.weaveT = 0; this.gauge = 0; }
+    } else if (this.same) {
+      this.weaveT += dt;
+      this.gauge = Math.min(1, this.weaveT / 3);
+      if (this.weaveT >= 3) {
+        this.weaveMode = 5; this.weaveT = 3; this.gauge = 1;
+        this.api.sound.play('powerup');
+        this.queueTone(523, 0.18, 'triangle', 0.16);
+        this.queueTone(659, 0.18, 'triangle', 0.16, 0, 0.09);
+        this.queueTone(784, 0.2, 'triangle', 0.16, 0, 0.18);
+        this.queueTone(1046, 0.3, 'triangle', 0.14, 0, 0.27);
+        this.burst(this.playerX, this.PY, this.LT[this.colorIdx], 16, 150);
+      }
+    } else {
+      this.weaveT = Math.max(0, this.weaveT - dt * 10);
+      this.gauge = this.weaveT / 3;
+    }
+
+    // ---- 布ほつれ ----
+    if (!this.same) this.misT += dt; else this.misT = 0;
+    if (!this.same && this.misT > 1.5 && this.speed < 100) {
+      this.glitch = Math.max(this.glitch, 0.22);
+    }
+    if (this.misT >= 3) {
+      this.misT = 0;
+      this.weaveT = 0; this.gauge = 0; this.weaveMode = 0;
+      this.speed = Math.min(this.speed, 60);
+      this.glitch = 0.9;
+      this.shake = 5;
+      this.api.sound.play('hurt');
+      this.burst(this.playerX, this.PY, '#9A9A9A', 12, 120);
+    }
+
+    // ---- speed ----
+    let target = this.same ? 150 : 60;
+    if (this.same && this.recoverT > 0) {
+      this.recoverT -= dt;
+      if (this.recoverT < 0) this.recoverT = 0;
+      target = 60 + 90 * (1 - this.recoverT / 0.5);
+      if (target > 150) target = 150;
+    }
+    if (this.weaveMode > 0) target = 225;
+    this.speed += (target - this.speed) * Math.min(1, dt * 8);
+    if (this.speed < 0) this.speed = 0;
+
+    this.scrollY += this.speed * dt;
+    if (this.weaveMode > 0) this.bonus += 3 * dt;
+    if (this.same) this.bonus += 4 * dt;
+
+    // ---- stage ----
+    const st = this.scrollY >= 10000 ? 2 : (this.scrollY >= 5000 ? 1 : 0);
+    if (st > this.stage) {
+      this.stage = st;
+      this.stageFlash = 1.5;
+      this.bonus += 1500;
+      this.confetti(40);
+      this.api.sound.play('clear');
+      this.queueTone(880, 0.15, 'sine', 0.14, 1320, 0.05);
+    }
+
+    // ---- recolor after 2 min ----
+    if (this.time >= 120) {
+      this.recolT -= dt;
+      if (this.recolT <= 0) {
+        this.recolT = 10;
+        this.recolor();
+        this.flash = 0.35;
+        this.api.sound.tone(300, 0.25, 'sawtooth', 0.08, 180);
+      }
+    }
+
+    this.ensureRows();
+
+    // ---- needles ----
+    this.spawnT -= dt;
+    if (this.spawnT <= 0) {
+      const prog = Math.min(1, this.time / 120);
+      this.spawnT = 1.2 - 0.85 * prog;
+      this.spawnNeedle();
+    }
+    for (let i = this.needles.length - 1; i >= 0; i--) {
+      const n = this.needles[i];
+      n.sy = this.PY - (n.wy - this.scrollY);
+      n.rot += dt * 1.2;
+      if (n.sy > 540 || n.sy < -420) { this.needles.splice(i, 1); continue; }
+      if (this.api.util.circleHit(
+        { x: this.playerX, y: this.PY, r: 14 },
+        { x: n.x, y: n.sy, r: 10 }
+      )) {
+        if (this.weaveMode > 0) {
+          this.needles.splice(i, 1);
+          this.bonus += 30;
+          this.dyeAround(n);
+          this.burst(n.x, n.sy, '#E8EEF2', 12, 160);
+          this.api.sound.play('explode');
+        } else if (this.invuln <= 0) {
+          this.needles.splice(i, 1);
+          this.hp--;
+          this.invuln = 1.2;
+          this.glitch = 0.6;
+          this.shake = 7;
+          this.weaveT = 0; this.gauge = 0; this.weaveMode = 0;
+          this.burst(this.playerX, this.PY, '#8A8A8A', 16, 170);
+          this.api.sound.play('hurt');
+          if (this.hp <= 0) { this.finish('over'); return; }
+        }
+      }
+    }
+
+    this.updateParts(dt);
+
+    // ---- end conditions ----
+    if (this.scrollY >= this.GOAL) { this.confetti(60); this.finish('clear'); return; }
+    if (this.time >= this.MAXT) { this.finish('over'); return; }
+
+    this.score = Math.floor(this.scrollY) + Math.floor(this.bonus);
+    api.setScore(this.score);
+  },
+
+  updateParts(dt) {
+    for (let i = this.parts.length - 1; i >= 0; i--) {
+      const p = this.parts[i];
+      p.life -= dt;
+      if (p.life <= 0 || p.y > this.H + 40) { this.parts.splice(i, 1); continue; }
+      p.vy += p.g * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+    if (this.parts.length > 260) this.parts.splice(0, this.parts.length - 260);
+  },
+
+  recolor() {
+    const r0w = Math.floor((this.scrollY - 120) / 60);
+    const r1w = Math.floor((this.scrollY + 440) / 60);
+    const r0 = Math.max(this.baseRow, r0w);
+    const r1 = Math.min(this.baseRow + this.rows.length - 1, r1w);
+    for (let r = r0; r <= r1; r++) {
+      const row = this.rows[r - this.baseRow];
+      if (!row) continue;
+      for (let c = 0; c < 5; c++) {
+        if (Math.random() < 0.2) {
+          const old = row[c];
+          let v = old, g = 0;
+          while (v === old && g++ < 12) v = (Math.random() * 5) | 0;
+          row[c] = v;
+        }
+      }
+    }
+  },
+
+  dyeAround(n) {
+    const rw = Math.round(n.wy / 60);
+    const r = rw - this.baseRow;
+    const c0 = Math.floor((n.x - this.ROADX) / this.LANEW);
+    for (let dr = -1; dr <= 1; dr++) {
+      const row = this.rows[r + dr];
+      if (!row) continue;
+      for (let dc = -1; dc <= 1; dc++) {
+        const c = c0 + dc;
+        if (c >= 0 && c < 5) row[c] = this.colorIdx;
+      }
+    }
+  },
+
+  spawnNeedle() {
+    if (this.time < 3) return;
+    const ar = this.activeRange();
+    const span = ar[1] - ar[0] + 1;
+    if (span <= 0) return;
+    let lane = ar[0] + ((Math.random() * span) | 0);
+    if (lane === this.lastNeedleLane && Math.random() < 0.6) {
+      lane = ar[0] + ((Math.random() * span) | 0);
+    }
+    this.lastNeedleLane = lane;
+    this.needles.push({
+      wy: this.scrollY + 760,
+      x: this.laneX(lane),
+      sy: -360,
+      rot: Math.random() * 6
+    });
+    if (this.weaveMode > 0) {
+      let adj = lane + (Math.random() < 0.5 ? -1 : 1);
+      if (adj < ar[0]) adj = lane + 1;
+      if (adj > ar[1]) adj = lane - 1;
+      if (adj >= ar[0] && adj <= ar[1]) {
+        this.needles.push({
+          wy: this.scrollY + 760,
+          x: this.laneX(adj),
+          sy: -360,
+          rot: Math.random() * 6
+        });
+      }
+    }
+    if (this.needles.length > 40) this.needles.shift();
+  },
+
+  handleInput(inp) {
+    let moved = false;
+    if (inp.swipe === 'left') { this.lane--; moved = true; }
+    else if (inp.swipe === 'right') { this.lane++; moved = true; }
+    if (!moved) {
+      if (inp.leftPressed) { this.lane--; moved = true; }
+      else if (inp.rightPressed) { this.lane++; moved = true; }
+    }
+    if (this.lane < 0) this.lane = 0;
+    if (this.lane > 4) this.lane = 4;
+    if (moved) this.bob += 0.6;
+
+    if (!moved) {
+      if (inp.swipe === 'up' || inp.swipe === 'down') this.nextColor();
+      else if (inp.tap) this.nextColor();
+      else if (inp.aPressed || inp.bPressed || inp.upPressed || inp.downPressed) this.nextColor();
+    }
+  },
+
+  nextColor() {
+    this.colorIdx = (this.colorIdx + 1) % 5;
+    this.api.sound.play('select');
+    this.api.sound.tone(180, 0.09, 'sine', 0.22, 90);
+    this.burst(this.playerX, this.PY + 6, this.COL[this.colorIdx], 6, 90);
+  },
+
+  // ---------- draw ----------
+  draw(ctx) {
+    if (!this.api || !ctx) return;
+    const W = this.W, H = this.H;
+    ctx.save();
+    if (this.shake > 0.1) {
+      ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
+    }
+
+    // 街道の地
+    ctx.fillStyle = this.PAP;
+    ctx.fillRect(-20, -20, W + 40, H + 40);
+    ctx.lineWidth = 1;
+    for (let i = 0; i < this.paper.length; i++) {
+      const f = this.paper[i];
+      ctx.strokeStyle = 'rgba(150,136,110,' + f.al + ')';
+      ctx.beginPath();
+      ctx.moveTo(f.x, f.y);
+      ctx.lineTo(f.x + Math.cos(f.a) * f.l, f.y + Math.sin(f.a) * f.l);
+      ctx.stroke();
+    }
+
+    this.drawSide(ctx);
+    this.drawRoad(ctx);
+    this.drawNeedles(ctx);
+    this.drawCurtain(ctx);
+    this.drawPlayer(ctx);
+    this.drawParts(ctx);
+    this.drawGlitch(ctx);
+    this.drawHUD(ctx);
+    this.drawIndicator(ctx);
+
+    if (this.flash > 0) {
+      ctx.fillStyle = 'rgba(255,255,255,' + (this.flash * 0.6) + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (this.stageFlash > 0) {
+      const a = Math.min(1, this.stageFlash / 1.5);
+      ctx.fillStyle = 'rgba(244,237,221,' + (a * 0.55) + ')';
+      ctx.fillRect(0, 170, W, 90);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = this.INK;
+      ctx.font = 'bold 30px serif';
+      ctx.globalAlpha = Math.min(1, a * 1.6);
+      ctx.fillText(this.stage === 1 ? '並布 クリア' : '縮布 クリア', W / 2, 210);
+      ctx.font = '14px serif';
+      ctx.fillText('＋1500 点', W / 2, 236);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  },
+
+  drawSide(ctx) {
+    const W = this.W, H = this.H;
+    const g = ctx.createLinearGradient(0, 0, this.ROADX, 0);
+    g.addColorStop(0, '#B9AC8C');
+    g.addColorStop(1, this.TAT);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, this.ROADX, H);
+    const g2 = ctx.createLinearGradient(this.ROADX + this.ROADW, 0, W, 0);
+    g2.addColorStop(0, this.TAT);
+    g2.addColorStop(1, '#B9AC8C');
+    ctx.fillStyle = g2;
+    ctx.fillRect(this.ROADX + this.ROADW, 0, W - (this.ROADX + this.ROADW), H);
+
+    ctx.strokeStyle = 'rgba(120,106,78,0.28)';
+    ctx.lineWidth = 1;
+    for (let y = 0; y < H; y += 8) {
+      ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(this.ROADX, y + 0.5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(this.ROADX + this.ROADW, y + 0.5); ctx.lineTo(W, y + 0.5); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(90,78,54,0.4)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(this.ROADX + 0.5, 0); ctx.lineTo(this.ROADX + 0.5, H);
+    ctx.moveTo(this.ROADX + this.ROADW - 0.5, 0); ctx.lineTo(this.ROADX + this.ROADW - 0.5, H);
+    ctx.stroke();
+    this.drawBamboo(ctx, 42);
+    this.drawBamboo(ctx, W - 42);
+  },
+
+  drawBamboo(ctx, x) {
+    ctx.strokeStyle = 'rgba(96,128,92,0.5)';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(x, -10); ctx.lineTo(x, this.H + 10);
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(62,94,60,0.55)';
+    for (let y = 20; y < this.H; y += 62) {
+      ctx.beginPath(); ctx.moveTo(x - 6, y); ctx.lineTo(x + 6, y); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(96,128,92,0.45)';
+    for (let k = 0; k < 4; k++) {
+      const y = 60 + k * 110;
+      ctx.beginPath();
+      ctx.ellipse(x + 16, y, 14, 4, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(x - 16, y + 40, 14, 4, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  },
+
+  drawRoad(ctx) {
+    const first = this.baseRow;
+    const last = this.baseRow + this.rows.length - 1;
+    const ci = this.colorIdx;
+
+    ctx.fillStyle = '#241F18';
+    ctx.fillRect(this.ROADX, 0, this.ROADW, this.H);
+
+    for (let r = first; r <= last; r++) {
+      const row = this.rows[r - this.baseRow];
+      if (!row) continue;
+      const yTop = this.PY - (r * 60 + 60 - this.scrollY);
+      if (yTop > this.H + 10 || yTop + 60 < -10) continue;
+      for (let c = 0; c < 5; c++) {
+        const x = this.ROADX + c * 60;
+        const v = row[c] | 0;
+        ctx.fillStyle = this.COL[v];
+        ctx.fillRect(x, yTop, 60, 60);
+        this.drawPattern(ctx, v, x, yTop);
+        if (v === ci) this.drawMatchMark(ctx, x, yTop);
+      }
+      ctx.strokeStyle = 'rgba(20,16,10,0.30)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(this.ROADX, yTop + 0.5);
+      ctx.lineTo(this.ROADX + this.ROADW, yTop + 0.5);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = 'rgba(20,16,10,0.22)';
+    ctx.lineWidth = 1;
+    for (let c = 1; c < 5; c++) {
+      const x = this.ROADX + c * 60 + 0.5;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, this.H); ctx.stroke();
+    }
+
+    const lx = this.ROADX + this.effLane * this.LANEW;
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.13)';
+    ctx.fillRect(lx, 0, this.LANEW, this.H);
+    ctx.strokeStyle = this.same ? 'rgba(255,236,150,0.85)' : 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(lx + 1, 0); ctx.lineTo(lx + 1, this.H);
+    ctx.moveTo(lx + this.LANEW - 1, 0); ctx.lineTo(lx + this.LANEW - 1, this.H);
+    ctx.stroke();
+    ctx.restore();
+
+    const gy = this.PY - (this.GOAL - this.scrollY);
+    if (gy > -20 && gy < this.H + 20) {
+      ctx.fillStyle = 'rgba(216,64,47,0.65)';
+      ctx.fillRect(this.ROADX, gy - 14, this.ROADW, 28);
+      ctx.strokeStyle = this.INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(this.ROADX, gy); ctx.lineTo(this.ROADX + this.ROADW, gy);
+      ctx.stroke();
+      ctx.fillStyle = this.INK;
+      ctx.font = 'bold 18px serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('ゴール', this.W / 2, gy - 20);
+    }
+  },
+
+  drawMatchMark(ctx, x, y) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillRect(x, y, 60, 60);
+    ctx.strokeStyle = 'rgba(255,244,190,0.9)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 3, y + 3, 54, 54);
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.lineWidth = 2;
+    const k = 9;
+    ctx.beginPath();
+    ctx.moveTo(x + 3, y + 3 + k); ctx.lineTo(x + 3, y + 3); ctx.lineTo(x + 3 + k, y + 3);
+    ctx.moveTo(x + 57 - k, y + 3); ctx.lineTo(x + 57, y + 3); ctx.lineTo(x + 57, y + 3 + k);
+    ctx.moveTo(x + 57, y + 57 - k); ctx.lineTo(x + 57, y + 57); ctx.lineTo(x + 57 - k, y + 57);
+    ctx.moveTo(x + 3 + k, y + 57); ctx.lineTo(x + 3, y + 57); ctx.lineTo(x + 3, y + 57 - k);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,252,240,0.92)';
+    ctx.beginPath();
+    ctx.arc(x + 30, y + 30, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = this.DK[this.colorIdx];
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = this.DK[this.colorIdx];
+    ctx.font = 'bold 15px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(this.NM[this.colorIdx], x + 30, y + 31);
+    ctx.textBaseline = 'alphabetic';
+    ctx.restore();
+  },
+
+  drawPattern(ctx, ci, x, y) {
+    const d = this.DK[ci];
+    const l = this.LT[ci];
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, 60, 60);
+    ctx.clip();
+    ctx.lineWidth = 1.4;
+    if (ci === 0) {
+      ctx.strokeStyle = l;
+      ctx.globalAlpha = 0.75;
+      for (let ry = 0; ry < 3; ry++) {
+        const yy = y + ry * 20 + 16;
+        for (let rx = 0; rx < 4; rx++) {
+          const xx = x + rx * 20 + (ry % 2 ? 10 : 0);
+          ctx.beginPath(); ctx.arc(xx, yy, 10, Math.PI, 0); ctx.stroke();
+          ctx.beginPath(); ctx.arc(xx, yy, 5, Math.PI, 0); ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = d;
+      for (let ry = 0; ry < 3; ry++) {
+        const yy = y + ry * 20 + 16;
+        for (let rx = 0; rx < 4; rx++) {
+          const xx = x + rx * 20 + (ry % 2 ? 10 : 0);
+          ctx.beginPath(); ctx.arc(xx, yy, 10, Math.PI, 0); ctx.stroke();
+        }
+      }
+    } else if (ci === 1) {
+      ctx.fillStyle = l;
+      ctx.globalAlpha = 0.85;
+      for (let ry = 0; ry < 4; ry++) for (let rx = 0; rx < 4; rx++) {
+        ctx.beginPath();
+        ctx.arc(x + rx * 16 + (ry % 2 ? 8 : 0) + 4, y + ry * 16 + 8, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 0.45;
+      ctx.strokeStyle = d;
+      for (let k = -60; k < 60; k += 20) {
+        ctx.beginPath(); ctx.moveTo(x + k, y + 60); ctx.lineTo(x + k + 60, y); ctx.stroke();
+      }
+    } else if (ci === 2) {
+      ctx.strokeStyle = l;
+      ctx.globalAlpha = 0.8;
+      for (let k = -60; k < 60; k += 15) {
+        ctx.beginPath();
+        ctx.moveTo(x + k, y + 60);
+        ctx.lineTo(x + k + 60, y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x + k + 60, y + 60);
+        ctx.lineTo(x + k, y);
+        ctx.stroke();
+      }
+    } else if (ci === 3) {
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = l;
+      for (let ry = 0; ry < 3; ry++) for (let rx = 0; rx < 3; rx++) {
+        if ((rx + ry) % 2 === 0) ctx.fillRect(x + rx * 20, y + ry * 20, 20, 20);
+      }
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = d;
+      ctx.lineWidth = 1.6;
+      for (let ry = 0; ry < 3; ry++) for (let rx = 0; rx < 3; rx++) {
+        const cx = x + rx * 20 + 10, cy = y + ry * 20 + 10;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 7); ctx.lineTo(cx + 7, cy);
+        ctx.lineTo(cx, cy + 7); ctx.lineTo(cx - 7, cy);
+        ctx.closePath(); ctx.stroke();
+      }
+    } else {
+      ctx.strokeStyle = l;
+      ctx.globalAlpha = 0.8;
+      for (let k = 0; k < 4; k++) {
+        const xx = x + 8 + k * 15;
+        ctx.beginPath(); ctx.moveTo(xx, y + 2); ctx.lineTo(xx, y + 58); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(xx - 5, y + 20); ctx.lineTo(xx + 5, y + 20); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(xx - 5, y + 40); ctx.lineTo(xx + 5, y + 40); ctx.stroke();
+      }
+      ctx.globalAlpha = 0.4;
+      ctx.strokeStyle = d;
+      for (let k = 0; k < 3; k++) {
+        const yy = y + 10 + k * 20;
+        ctx.beginPath(); ctx.moveTo(x + 2, yy); ctx.lineTo(x + 58, yy); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  },
+
+  drawNeedles(ctx) {
+    for (let i = 0; i < this.needles.length; i++) {
+      const n = this.needles[i];
+      if (n.sy < -40 || n.sy > this.H + 40) continue;
+      ctx.save();
+      ctx.translate(n.x, n.sy);
+      ctx.rotate(Math.sin(n.rot) * 0.35 + 0.3);
+      ctx.fillStyle = 'rgba(20,16,10,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(2, 4, 6, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#DDE4EA';
+      ctx.strokeStyle = this.INK;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -20); ctx.lineTo(3.6, 6); ctx.lineTo(0, 22); ctx.lineTo(-3.6, 6);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(0, -13, 2.4, 4.8, 0, 0, Math.PI * 2);
+      ctx.fillStyle = this.PAP; ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+  },
+
+  drawCurtain(ctx) {
+    const lx = this.ROADX + this.curL;
+    const rx = this.ROADX + this.ROADW - this.curR;
+    if (this.curL > 0.5) this.drawCurtainPanel(ctx, this.ROADX, lx, true);
+    if (this.curR > 0.5) this.drawCurtainPanel(ctx, rx, this.ROADX + this.ROADW, false);
+    ctx.textAlign = 'center';
+    ctx.font = '11px serif';
+    ctx.fillStyle = 'rgba(51,48,42,0.6)';
+    if (this.curL > 14) ctx.fillText('和紙', this.ROADX + this.curL / 2, 250);
+    if (this.curR > 14) ctx.fillText('和紙', rx + this.curR / 2, 250);
+  },
+
+  drawCurtainPanel(ctx, x0, x1, isLeft) {
+    const w = x1 - x0;
+    if (w <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = 0.82;
+    ctx.fillStyle = '#FBF6EA';
+    ctx.fillRect(x0, 0, w, this.H);
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.rect(x0, 0, w, this.H);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(196,96,110,0.5)';
+    ctx.lineWidth = 1.3;
+    for (let y = 24; y < this.H + 40; y += 78) {
+      for (let x = x0 + 14; x < x1 - 6; x += 44) {
+        const yy = y + ((x / 44) % 2) * 26;
+        for (let k = 0; k < 5; k++) {
+          const a = k / 5 * Math.PI * 2;
+          ctx.beginPath();
+          ctx.arc(x + Math.cos(a) * 5, yy + Math.sin(a) * 5, 3.4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.strokeStyle = 'rgba(96,128,92,0.4)';
+    ctx.lineWidth = 2;
+    const mx = x0 + w * 0.5;
+    for (let y = 10; y < this.H; y += 46) {
+      ctx.beginPath(); ctx.moveTo(mx - 8, y); ctx.lineTo(mx + 8, y); ctx.stroke();
+    }
+    ctx.restore();
+    const edgeX = isLeft ? x1 : x0;
+    ctx.strokeStyle = 'rgba(51,48,42,0.6)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(edgeX, 0); ctx.lineTo(edgeX, this.H);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(216,64,47,0.6)';
+    for (let y = 6; y < this.H; y += 24) {
+      ctx.beginPath();
+      ctx.arc(edgeX + (isLeft ? -4 : 4), y, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  },
+
+  drawPlayer(ctx) {
+    const x = this.playerX;
+    const y = this.PY + Math.sin(this.bob) * 2;
+    const col = this.same ? this.COL[this.colorIdx] : '#9AA0A6';
+    const dk = this.same ? this.DK[this.colorIdx] : '#5F6469';
+
+    ctx.save();
+    ctx.globalAlpha = this.same ? 0.5 : 0.22;
+    ctx.fillStyle = this.same ? this.LT[this.colorIdx] : '#C9C9C9';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 20, 22, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    if (this.weaveMode > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.3 + Math.sin(this.time * 12) * 0.08;
+      ctx.fillStyle = this.LT[this.colorIdx];
+      ctx.beginPath(); ctx.arc(x, y, 30, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      for (let i = 0; i < 2; i++) {
+        this.parts.push({
+          x: x + (Math.random() - 0.5) * 24, y: y + 18,
+          vx: (Math.random() - 0.5) * 20, vy: 60 + Math.random() * 60,
+          life: 0.4, max: 0.4, col: this.LT[this.colorIdx], s: 2 + Math.random() * 2, g: 0
+        });
+      }
+    }
+
+    ctx.save();
+    if (this.invuln > 0 && Math.floor(this.time * 14) % 2 === 0) ctx.globalAlpha = 0.45;
+
+    ctx.fillStyle = col;
+    ctx.strokeStyle = this.INK;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x - 10, y - 8); ctx.lineTo(x - 19, y + 4); ctx.lineTo(x - 10, y + 8);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x + 10, y - 8); ctx.lineTo(x + 19, y + 4); ctx.lineTo(x + 10, y + 8);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - 9, y - 12);
+    ctx.lineTo(x + 9, y - 12);
+    ctx.lineTo(x + 15, y + 20);
+    ctx.lineTo(x - 15, y + 20);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = dk;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x - 14, y + 16); ctx.lineTo(x + 14, y + 16); ctx.stroke();
+    ctx.strokeStyle = this.PAP;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(x - 5, y - 12); ctx.lineTo(x, y - 2); ctx.lineTo(x + 5, y - 12); ctx.stroke();
+    ctx.fillStyle = dk;
+    ctx.fillRect(x - 11, y + 1, 22, 6);
+    ctx.strokeStyle = this.INK;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - 11, y + 1, 22, 6);
+    ctx.fillStyle = '#F7E9DC';
+    ctx.beginPath(); ctx.arc(x, y - 18, 7.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = this.INK; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = this.INK;
+    ctx.beginPath(); ctx.arc(x, y - 23, 5.5, Math.PI, 0); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 6, y - 25, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // 同色／異色の大きな表示
+    ctx.save();
+    ctx.textAlign = 'center';
+    const bx = x, by = y - 44;
+    if (this.same) {
+      ctx.fillStyle = 'rgba(255,248,214,0.95)';
+      ctx.strokeStyle = this.DK[this.colorIdx];
+    } else {
+      ctx.fillStyle = 'rgba(238,238,238,0.95)';
+      ctx.strokeStyle = '#7A7A7A';
+    }
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(bx - 34, by - 13, 68, 22, 8);
+    else ctx.rect(bx - 34, by - 13, 68, 22);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = this.same ? this.DK[this.colorIdx] : '#5A5A5A';
+    ctx.font = 'bold 14px serif';
+    ctx.fillText(this.same ? '同色 疾走' : '異色 減速', bx, by + 4);
+    ctx.restore();
+
+    // 和紙に押されている警告（盤面上の布色マークと重ならないよう上側へ）
+    if (this.pushed) {
+      const dir = (this.lane < this.effLane) ? -1 : 1;
+      ctx.save();
+      ctx.globalAlpha = 0.6 + Math.sin(this.time * 14) * 0.3;
+      ctx.fillStyle = '#D8402F';
+      ctx.beginPath();
+      ctx.moveTo(x + dir * 26, y - 6);
+      ctx.lineTo(x + dir * 40, y);
+      ctx.lineTo(x + dir * 26, y + 6);
+      ctx.closePath(); ctx.fill();
+      ctx.font = 'bold 11px serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('和紙に押される', x, y - 66);
+      ctx.restore();
+    }
+  },
+
+  drawParts(ctx) {
+    for (let i = 0; i < this.parts.length; i++) {
+      const p = this.parts[i];
+      const a = Math.max(0, Math.min(1, p.life / p.max));
+      ctx.globalAlpha = a;
+      ctx.fillStyle = p.col;
+      ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s * 1.4);
+    }
+    ctx.globalAlpha = 1;
+  },
+
+  drawGlitch(ctx) {
+    if (this.glitch <= 0) return;
+    const k = Math.min(1, this.glitch);
+    const px = this.playerX;
+    const py = this.PY;
+
+    for (let i = 0; i < 4; i++) {
+      const y = py - 70 + Math.random() * 140;
+      const w = 44 + Math.random() * 30;
+      const off = (Math.random() - 0.5) * 26 * k;
+      ctx.save();
+      ctx.globalAlpha = 0.34 * k;
+      ctx.fillStyle = this.COL[(Math.random() * 5) | 0];
+      ctx.fillRect(px - w / 2 + off, y, w, 3 + Math.random() * 9);
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.globalAlpha = 0.42 * k;
+    ctx.strokeStyle = this.INK;
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 3; i++) {
+      const y = py - 26 + Math.random() * 52;
+      const x0 = px - 28 + (Math.random() - 0.5) * 12 * k;
+      const x1 = px + 28 + (Math.random() - 0.5) * 12 * k;
+      ctx.beginPath();
+      ctx.moveTo(x0, y);
+      ctx.lineTo(x1, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  },
+
+  drawHUD(ctx) {
+    const W = this.W, Hh = this.HUDH;
+    ctx.save();
+    ctx.fillStyle = 'rgba(244,237,221,0.94)';
+    ctx.fillRect(0, 0, W, Hh);
+    ctx.strokeStyle = 'rgba(51,48,42,0.5)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, Hh - 0.5); ctx.lineTo(W, Hh - 0.5); ctx.stroke();
+
+    const remain = Math.max(0, this.MAXT - this.time);
+    const mm = Math.floor(remain / 60), ss = Math.floor(remain % 60);
+
+    // --- 上段：残り時間 / 進捗バー / 走行距離 ---
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = remain < 20 ? '#C0392B' : this.INK;
+    ctx.font = 'bold 16px serif';
+    ctx.fillText('のこり ' + mm + ':' + (ss < 10 ? '0' : '') + ss, 10, 24);
+
+    const px = 100, pw = 264, py = 11, ph = 12;
+    ctx.fillStyle = 'rgba(51,48,42,0.14)';
+    ctx.fillRect(px, py, pw, ph);
+    const pr = Math.min(1, this.scrollY / this.GOAL);
+    ctx.fillStyle = this.COL[this.colorIdx];
+    ctx.fillRect(px, py, pw * pr, ph);
+    ctx.strokeStyle = 'rgba(51,48,42,0.55)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(px + 0.5, py + 0.5, pw - 1, ph - 1);
+    for (let k = 1; k < 3; k++) {
+      const mx = px + pw * (k / 3);
+      ctx.beginPath(); ctx.moveTo(mx, py - 2); ctx.lineTo(mx, py + ph + 2); ctx.stroke();
+    }
+    ctx.fillStyle = this.INK;
+    ctx.beginPath();
+    ctx.arc(px + pw * pr, py + ph / 2, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.textAlign = 'right';
+    ctx.font = '11px serif';
+    ctx.fillStyle = this.INK;
+    ctx.fillText('歩 ' + Math.floor(this.scrollY) + ' / ' + this.GOAL, W - 10, 22);
+
+    // --- 中段：段名 / 得点 ---
+    ctx.textAlign = 'left';
+    ctx.font = '12px serif';
+    ctx.fillText(['並布', '縮布', '織布'][this.stage] + 'の段', 10, 42);
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 14px serif';
+    ctx.fillText(this.score + '点', W - 10, 42);
+
+    // --- 下段（HUD内 y46..62 に収める）：糸玉HP / 織り進みゲージ / 速度 ---
+    const cy = 53;
+    ctx.textAlign = 'left';
+    ctx.font = '10px serif';
+    ctx.fillStyle = this.INK;
+    ctx.fillText('糸玉', 10, cy + 4);
+    for (let i = 0; i < 3; i++) {
+      const cx = 46 + i * 20;
+      ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+      ctx.fillStyle = i < this.hp ? '#D8402F' : 'rgba(51,48,42,0.14)';
+      ctx.fill();
+      ctx.strokeStyle = this.INK; ctx.lineWidth = 1; ctx.stroke();
+      if (i < this.hp) {
+        ctx.beginPath(); ctx.arc(cx, cy, 2.4, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.stroke();
+      }
+    }
+
+    const gx = 112, gw = 216, gy = cy - 5, gh = 10;
+    ctx.textAlign = 'right';
+    ctx.font = '10px serif';
+    ctx.fillStyle = this.INK;
+    ctx.fillText('織り進み', gx - 6, cy + 4);
+    if (this.weaveMode > 0) {
+      ctx.fillStyle = 'rgba(216,64,47,0.85)';
+      ctx.fillRect(gx, gy, gw, gh);
+      ctx.fillStyle = 'rgba(255,236,150,0.9)';
+      ctx.fillRect(gx, gy, gw * Math.max(0, Math.min(1, this.weaveMode / 5)), gh);
+      ctx.strokeStyle = this.INK; ctx.lineWidth = 1;
+      ctx.strokeRect(gx + 0.5, gy + 0.5, gw - 1, gh - 1);
+      ctx.fillStyle = this.INK;
+      ctx.font = 'bold 10px serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('織り上げモード ' + this.weaveMode.toFixed(1) + '秒', gx + gw / 2, cy + 4);
+    } else {
+      ctx.fillStyle = 'rgba(51,48,42,0.14)';
+      ctx.fillRect(gx, gy, gw, gh);
+      ctx.fillStyle = this.COL[this.colorIdx];
+      ctx.fillRect(gx, gy, gw * Math.max(0, Math.min(1, this.gauge)), gh);
+      ctx.strokeStyle = 'rgba(51,48,42,0.5)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(gx + 0.5, gy + 0.5, gw - 1, gh - 1);
+    }
+
+    ctx.textAlign = 'right';
+    ctx.font = '11px serif';
+    ctx.fillStyle = this.same ? '#1F6B3A' : '#8A5A22';
+    ctx.fillText('速度 ' + Math.round(this.speed), W - 10, cy + 4);
+
+    ctx.restore();
+  },
+
+  // 画面下中央：現在の布色・次の色・5色巡り（重ならない独立した3ブロック）
+  drawIndicator(ctx) {
+    const cx = this.W / 2;
+    const x0 = cx - 112, y0 = 430, pw = 224, ph = 48;
+    const x1 = x0 + pw, y1 = y0 + ph;
+    const my = y0 + 25;
+    ctx.save();
+    ctx.fillStyle = 'rgba(244,237,221,0.95)';
+    ctx.strokeStyle = 'rgba(51,48,42,0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x0, y0, pw, ph, 12);
+    else ctx.rect(x0, y0, pw, ph);
+    ctx.fill(); ctx.stroke();
+
+    // 区切り線
+    ctx.strokeStyle = 'rgba(51,48,42,0.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x0 + 92.5, y0 + 7); ctx.lineTo(x0 + 92.5, y1 - 7);
+    ctx.moveTo(x0 + 146.5, y0 + 7); ctx.lineTo(x0 + 146.5, y1 - 7);
+    ctx.stroke();
+
+    // --- 左：現在の布色 → 次の布色 ---
+    const c1x = x0 + 26;
+    ctx.fillStyle = this.COL[this.colorIdx];
+    ctx.beginPath(); ctx.arc(c1x, my, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = this.INK; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 15px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(this.NM[this.colorIdx], c1x, my + 1);
+
+    ctx.fillStyle = this.INK;
+    ctx.beginPath();
+    ctx.moveTo(x0 + 47, my - 5); ctx.lineTo(x0 + 55, my); ctx.lineTo(x0 + 47, my + 5);
+    ctx.closePath(); ctx.fill();
+
+    const nxt = (this.colorIdx + 1) % 5;
+    const c2x = x0 + 72;
+    ctx.fillStyle = this.COL[nxt];
+    ctx.beginPath(); ctx.arc(c2x, my, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = this.INK; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 12px serif';
+    ctx.fillText(this.NM[nxt], c2x, my + 1);
+    ctx.textBaseline = 'alphabetic';
+
+    // --- 中：5色の巡り（現在地を金枠で強調）---
+    const sw = 16, sg = 2, sx0 = x0 + 100, sy = y0 + 12, sh = 11;
+    for (let i = 0; i < 5; i++) {
+      const x = sx0 + i * (sw + sg);
+      ctx.fillStyle = this.COL[i];
+      ctx.fillRect(x, sy, sw, sh);
+      ctx.strokeStyle = 'rgba(51,48,42,0.45)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, sy + 0.5, sw - 1, sh - 1);
+      if (i === this.colorIdx) {
+        ctx.strokeStyle = '#FFE87A';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x - 1.5, sy - 1.5, sw + 3, sh + 3);
+      }
+    }
+    ctx.fillStyle = this.INK;
+    ctx.font = '9px serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(' taps', 0, 0); // （ダミーは描かない）
+    ctx.fillText('布色の巡り', sx0 + (sw * 5 + sg * 4) / 2, y0 + 36);
+
+    // --- 右：操作説明 ---
+    const rx = x0 + 185;
+    ctx.fillStyle = this.INK;
+    ctx.font = 'bold 11px serif';
+    ctx.fillText('タップで切替', rx, y0 + 20);
+    ctx.font = '10px serif';
+    ctx.fillStyle = 'rgba(51,48,42,0.75)';
+    ctx.fillText('左右スワイプで移動', rx, y0 + 36);
+    ctx.restore();
+  },
+
+  debug() {
+    if (!this.api) {
+      return { player: null, enemies: 0, hp: 0, score: 0 };
+    }
+    return {
+      player: (typeof this.playerX === 'number') ? { x: this.playerX, y: this.PY } : null,
+      enemies: this.needles ? this.needles.length : 0,
+      hp: (typeof this.hp === 'number') ? this.hp : 0,
+      score: this.score || 0
+    };
+  }
+};
+// ===== ここまで =====
+__boot(typeof Game !== "undefined" ? Game : null);
+</script>
+</body>
+</html>
